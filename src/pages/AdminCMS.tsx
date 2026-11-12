@@ -600,7 +600,11 @@ export default function AdminCMS() {
                             >
                               <option value="resume">Resume Check</option>
                               <option value="aptitude">Aptitude Test</option>
+                              <option value="memory-grid">Memory Grid (Cognitive)</option>
+                              <option value="pattern">Pattern Completion (Cognitive)</option>
                               <option value="coding">Coding Lab</option>
+                              <option value="agent-build">Agent Project Build</option>
+                              <option value="agent-debug">Agent Debugging Round</option>
                               <option value="hr">HR Interview</option>
                               <option value="gd">Group Discussion</option>
                             </select>
@@ -633,6 +637,8 @@ export default function AdminCMS() {
                           </div>
 
                           {(round.type === "aptitude" ||
+                            round.type === "memory-grid" ||
+                            round.type === "pattern" ||
                             round.type === "coding") && (
                               <div className="ml-9 p-4 bg-zinc-50 rounded-2xl border border-zinc-100 flex items-center gap-4">
                                 <Target size={16} className="text-zinc-400" />
@@ -714,6 +720,36 @@ export default function AdminCMS() {
                                     })
                                   }
                                   className="w-full px-3 py-1.5 rounded-lg border border-zinc-200 text-sm font-bold"
+                                />
+                              </div>
+                            </div>
+                          )}
+                          {round.type === 'memory-grid' && (
+                            <div className="pl-9 mt-2">
+                              <div className="p-3 bg-zinc-50 rounded-xl border border-zinc-100 flex items-center justify-between">
+                                <span className="text-xs font-bold text-zinc-600">Memorization Duration:</span>
+                                <span className="text-xs font-black text-emerald-600">15 Seconds (Standard Cognitive)</span>
+                              </div>
+                            </div>
+                          )}
+                          {round.type === 'pattern' && (
+                            <div className="pl-9 mt-2">
+                              <div className="space-y-2">
+                                <label className="text-[10px] font-bold text-zinc-400 uppercase tracking-wider">
+                                  Number of Patterns
+                                </label>
+                                <input
+                                  type="number"
+                                  value={round.config?.patternCount || 6}
+                                  onChange={(e) =>
+                                    updateRound(round.id, {
+                                      config: {
+                                        ...round.config,
+                                        patternCount: parseInt(e.target.value) || 6,
+                                      },
+                                    })
+                                  }
+                                  className="w-full max-w-xs px-3 py-1.5 rounded-lg border border-zinc-200 text-sm font-bold"
                                 />
                               </div>
                             </div>

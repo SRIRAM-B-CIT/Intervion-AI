@@ -19,6 +19,10 @@ import {
   Zap,
   Users,
   Code2,
+  Grid3x3,
+  Shapes,
+  Hammer,
+  Bug,
   AlertCircle // <-- Added missing icons here
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -30,6 +34,10 @@ import CodingLab from './CodingLab';
 import HRInterview from './HRInterview';
 import AptitudeTest from './AptitudeTest';
 import GroupDiscussion from './GroupDiscussion';
+import MemoryGridGame from '../components/cognitive/MemoryGridGame';
+import PatternCompletionGame from '../components/cognitive/PatternCompletionGame';
+import AgentProjectBuild from './AgentProjectBuild';
+import AgentDebugChallenge from './AgentDebugChallenge';
 
 // ==========================================
 // BEAUTIFUL FEEDBACK COMPONENT
@@ -334,6 +342,10 @@ export default function MockMarathon() {
       case 'hr': return <HRInterview />;
       case 'aptitude': return <AptitudeTest />;
       case 'gd': return <GroupDiscussion />;
+      case 'memory-grid': return <MemoryGridGame />;
+      case 'pattern': return <PatternCompletionGame />;
+      case 'agent-build': return <AgentProjectBuild />;
+      case 'agent-debug': return <AgentDebugChallenge />;
 
       default:
         return (
@@ -388,9 +400,13 @@ export default function MockMarathon() {
 
             const Icon = round.type === 'resume' ? Upload :
               round.type === 'aptitude' ? Brain :
-                round.type === 'coding' ? Code :
-                  round.type === 'hr' ? MessageSquare :
-                    round.type === 'gd' ? Users : Layout;
+                round.type === 'memory-grid' ? Grid3x3 :
+                  round.type === 'pattern' ? Shapes :
+                    round.type === 'agent-build' ? Hammer :
+                      round.type === 'agent-debug' ? Bug :
+                        round.type === 'coding' ? Code :
+                          round.type === 'hr' ? MessageSquare :
+                            round.type === 'gd' ? Users : Layout;
 
             return (
               <div key={round.id} className="flex flex-col items-center gap-4 bg-[#f8fafc] px-2 md:px-4">

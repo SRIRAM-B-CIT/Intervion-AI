@@ -13,7 +13,11 @@ import {
   FileText,
   Code,
   MessageSquare,
-  Brain
+  Brain,
+  Grid3x3,
+  Shapes,
+  Hammer,
+  Bug
 } from 'lucide-react';
 import { useAuthStore } from '../store/useStore';
 import { useNavigate, useLocation, Outlet, Link } from 'react-router-dom';
@@ -63,7 +67,11 @@ export default function DashboardLayout() {
     { name: 'Interview Marathon', path: '/mock-marathon', icon: Briefcase },
     { name: 'Resume Analyzer', path: '/resume', icon: FileText },
     { name: 'Aptitude Test', path: '/aptitude', icon: Brain },
+    { name: 'Memory Grid', path: '/memory-grid', icon: Grid3x3 },
+    { name: 'Pattern Logic', path: '/patterns', icon: Shapes },
     { name: 'Coding Lab', path: '/coding', icon: Code },
+    { name: 'Agent Dev Build', path: '/agent-build', icon: Hammer },
+    { name: 'Agent Debug', path: '/agent-debug', icon: Bug },
     { name: 'Group Discussion', path: '/group-discussion', icon: Users }, // <-- ADDED HERE
     { name: 'HR Interview', path: '/hr', icon: MessageSquare },
   ];

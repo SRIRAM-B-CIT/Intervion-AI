@@ -13,6 +13,7 @@ import {
   Play,
   RotateCcw,
   Send,
+  Sparkles,
   Terminal,
   Trophy,
 } from "lucide-react";
@@ -24,6 +25,13 @@ import {
   type CodingProblem,
 } from "../data/codingProblemBank";
 import { executeWithJDoodle } from "../services/jdoodleService";
+import {
+  askCodingAgentFollowUp,
+  getInitialOptimizationAdvice,
+  type AgentChatMessage,
+  type CodeAnalysisContext,
+} from "../services/codingAgentService";
+import CodingAgentPanel from "../components/CodingAgentPanel";
 import { useCmsStore } from "../store/useCmsStore";
 import { useAppStore } from "../store/useStore";
 
@@ -91,6 +99,10 @@ export default function CodingLab() {
   const [isRunning, setIsRunning] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isFinished, setIsFinished] = useState(false);
+  const [isAgentOpen, setIsAgentOpen] = useState(false);
+  const [isAgentAnalyzing, setIsAgentAnalyzing] = useState(false);
+  const [agentConversations, setAgentConversations] = useState<Record<string, AgentChatMessage[]>>({});
+  const [agentContexts, setAgentContexts] = useState<Record<string, CodeAnalysisContext>>({});
   const initializedRef = useRef(false);
   const ignoreBlurRef = useRef(false);
   const consoleEndRef = useRef<HTMLDivElement>(null);
@@ -105,6 +117,9 @@ export default function CodingLab() {
     setGenerationError("");
     setProblems([]);
     setResults({});
+    setAgentConversations({});
+    setAgentContexts({});
+    setIsAgentOpen(false);
     setCurrentIdx(0);
     setIsFinished(false);
     try {
@@ -239,6 +254,55 @@ export default function CodingLab() {
         type: result.verdict === "Accepted" ? "success" : "error",
         text: `${result.verdict} — ${result.passed}/${result.total} tests passed (${result.score}%)\n${details}`,
       });
+
+      // Prepare context for the AI Optimization Mentor
+      const failedCasesText = result.cases
+        .filter((c) => c.verdict !== "Accepted")
+        .slice(0, 3)
+        .map(
+          (c) =>
+            `- Test #${c.caseNumber} (${c.hidden ? "Hidden" : "Sample"}): ${c.verdict}${c.actualOutput ? ` -> Output: ${c.actualOutput.trim()}` : ""}`,
+        )
+        .join("\n");
+
+      const analysisCtx: CodeAnalysisContext = {
+        problemTitle: currentProblem.title,
+        problemStatement: currentProblem.statement,
+        constraints: currentProblem.constraints,
+        language,
+        code,
+        verdict: result.verdict,
+        passed: result.passed,
+        total: result.total,
+        score: result.score,
+        failedCasesSummary: failedCasesText || undefined,
+      };
+
+      setAgentContexts((prev) => ({ ...prev, [currentProblem.id]: analysisCtx }));
+      setIsAgentOpen(true);
+      setIsAgentAnalyzing(true);
+
+      // Trigger the AI agent asynchronously to offer immediate advice
+      void (async () => {
+        try {
+          const advice = await getInitialOptimizationAdvice(analysisCtx);
+          const initialMessage: AgentChatMessage = {
+            id: `agent-init-${Date.now()}`,
+            role: "agent",
+            content: advice,
+            timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+            verdictTag: result.verdict,
+          };
+          setAgentConversations((prev) => ({
+            ...prev,
+            [currentProblem.id]: [...(prev[currentProblem.id] || []), initialMessage],
+          }));
+        } catch (agentErr) {
+          console.error("Failed to fetch initial agent advice:", agentErr);
+        } finally {
+          setIsAgentAnalyzing(false);
+        }
+      })();
     } catch (error) {
       appendOutput({ type: "error", text: error instanceof Error ? error.message : "Submission failed." });
     } finally {
@@ -246,8 +310,50 @@ export default function CodingLab() {
     }
   };
 
+  const handleAgentFollowUp = async (question: string) => {
+    if (!currentProblem) return;
+    const problemId = currentProblem.id;
+    const context = agentContexts[problemId];
+    if (!context) return;
+
+    const userMessage: AgentChatMessage = {
+      id: `user-${Date.now()}`,
+      role: "user",
+      content: question,
+      timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+    };
+
+    const existingHistory = agentConversations[problemId] || [];
+    const updatedHistory = [...existingHistory, userMessage];
+
+    setAgentConversations((prev) => ({
+      ...prev,
+      [problemId]: updatedHistory,
+    }));
+    setIsAgentAnalyzing(true);
+
+    try {
+      const reply = await askCodingAgentFollowUp(context, existingHistory, question);
+      const agentMessage: AgentChatMessage = {
+        id: `agent-${Date.now()}`,
+        role: "agent",
+        content: reply,
+        timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+      };
+      setAgentConversations((prev) => ({
+        ...prev,
+        [problemId]: [...(prev[problemId] || []), agentMessage],
+      }));
+    } catch (err) {
+      console.error("Agent follow-up failed:", err);
+    } finally {
+      setIsAgentAnalyzing(false);
+    }
+  };
+
   const moveToNext = (allowWithoutSavedResult = false) => {
     if (!currentProblem || (!allowWithoutSavedResult && !results[currentProblem.id])) return;
+    setIsAgentOpen(false);
     setLatestSubmission(null);
     setOutput([{ type: "info", text: "Next problem loaded." }]);
     if (currentIdx >= problems.length - 1) {
@@ -373,6 +479,20 @@ export default function CodingLab() {
           <button onClick={handleSkip} disabled={isRunning || isSubmitting} className="px-4 py-2.5 rounded-xl bg-zinc-100 text-zinc-600 text-xs font-bold inline-flex items-center gap-2 disabled:opacity-50"><FastForward size={14} /> Skip</button>
           <button onClick={handleRun} disabled={isRunning || isSubmitting} className="px-5 py-2.5 rounded-xl bg-zinc-900 text-white text-xs font-bold inline-flex items-center gap-2 disabled:opacity-50">{isRunning ? <Loader2 size={14} className="animate-spin" /> : <Play size={14} />} Run</button>
           <button onClick={handleSubmit} disabled={isSubmitting || isRunning} className="px-5 py-2.5 rounded-xl bg-emerald-500 text-white text-xs font-bold inline-flex items-center gap-2 disabled:opacity-50">{isSubmitting ? <Loader2 size={14} className="animate-spin" /> : <Send size={14} />} Submit</button>
+          {agentContexts[currentProblem.id] && (
+            <button
+              onClick={() => setIsAgentOpen((prev) => !prev)}
+              className={`px-4 py-2.5 rounded-xl text-xs font-bold inline-flex items-center gap-2 border transition-all ${
+                isAgentOpen
+                  ? "bg-zinc-900 text-emerald-400 border-emerald-500/40"
+                  : "bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100"
+              }`}
+            >
+              <Sparkles size={14} />
+              AI Mentor
+              {isAgentAnalyzing && <Loader2 size={12} className="animate-spin" />}
+            </button>
+          )}
           {results[currentProblem.id] && (
             <button onClick={() => moveToNext()} className="px-5 py-2.5 rounded-xl bg-indigo-500 text-white text-xs font-bold">{currentIdx === problems.length - 1 ? "Finish" : "Next"}</button>
           )}
@@ -451,6 +571,17 @@ export default function CodingLab() {
           </div>
         </main>
       </div>
+
+      <CodingAgentPanel
+        isOpen={isAgentOpen}
+        onClose={() => setIsAgentOpen(false)}
+        messages={agentConversations[currentProblem.id] || []}
+        isAnalyzing={isAgentAnalyzing}
+        onSendMessage={handleAgentFollowUp}
+        problemTitle={currentProblem.title}
+        verdict={agentContexts[currentProblem.id]?.verdict || results[currentProblem.id]?.verdict || "Submitted"}
+        score={agentContexts[currentProblem.id]?.score ?? results[currentProblem.id]?.score ?? 0}
+      />
     </div>
   );
 }

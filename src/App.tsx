@@ -9,7 +9,11 @@ import StudentDashboard from './pages/StudentDashboard';
 import MockMarathon from './pages/MockMarathon';
 import ResumeAnalyzer from './pages/ResumeAnalyzer';
 import AptitudeTest from './pages/AptitudeTest';
+import MemoryChallenge from './pages/MemoryChallenge';
+import PatternChallenge from './pages/PatternChallenge';
 import CodingLab from './pages/CodingLab';
+import AgentProjectBuild from './pages/AgentProjectBuild';
+import AgentDebugChallenge from './pages/AgentDebugChallenge';
 import HRInterview from './pages/HRInterview';
 import GroupDiscussion from './pages/GroupDiscussion'; // <-- ADDED IMPORT
 import AdminAnalytics from './pages/AdminAnalytics';
@@ -43,7 +47,11 @@ export default function App() {
           <Route path="/mock-marathon" element={<MockMarathon />} />
           <Route path="/resume" element={<ResumeAnalyzer />} />
           <Route path="/aptitude" element={<AptitudeTest />} />
+          <Route path="/memory-grid" element={<MemoryChallenge />} />
+          <Route path="/patterns" element={<PatternChallenge />} />
           <Route path="/coding" element={<CodingLab />} />
+          <Route path="/agent-build" element={<AgentProjectBuild />} />
+          <Route path="/agent-debug" element={<AgentDebugChallenge />} />
           <Route path="/hr" element={<HRInterview />} />
           <Route path="/group-discussion" element={<GroupDiscussion />} /> {/* <-- ADDED ROUTE */}
         </Route>

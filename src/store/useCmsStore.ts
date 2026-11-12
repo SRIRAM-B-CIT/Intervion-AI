@@ -1,6 +1,15 @@
 import { create } from 'zustand';
 
-export type RoundType = 'resume' | 'aptitude' | 'coding' | 'hr' | 'gd';
+export type RoundType =
+  | 'resume'
+  | 'aptitude'
+  | 'coding'
+  | 'hr'
+  | 'gd'
+  | 'memory-grid'
+  | 'pattern'
+  | 'agent-build'
+  | 'agent-debug';
 
 export interface InterviewRound {
   id: string;
@@ -11,6 +20,9 @@ export interface InterviewRound {
     topics?: string[];
     questionCount?: number;
     topic?: string; // <-- ADDED THIS FOR GROUP DISCUSSION
+    memoryTimeSeconds?: number;
+    patternCount?: number;
+    templateId?: string;
   };
 }
 
@@ -70,6 +82,13 @@ export const useCmsStore = create<CmsState>((set) => ({
           config: { topics: ["Logical Reasoning"], questionCount: 10 },
         },
         {
+          id: "r2-pat",
+          type: "pattern",
+          duration: 10,
+          cutoff: 75,
+          config: { patternCount: 6 },
+        },
+        {
           id: "r3",
           type: "coding",
           duration: 60,
@@ -100,6 +119,13 @@ export const useCmsStore = create<CmsState>((set) => ({
           config: { topics: ["Quant"], questionCount: 15 },
         },
         {
+          id: "r6-mem",
+          type: "memory-grid",
+          duration: 5,
+          cutoff: 60,
+          config: { memoryTimeSeconds: 15 },
+        },
+        {
           id: "r7",
           type: "coding",
           duration: 90,
@@ -122,6 +148,13 @@ export const useCmsStore = create<CmsState>((set) => ({
           duration: 30,
           cutoff: 70,
           config: { topics: ["Logical Reasoning"], questionCount: 10 },
+        },
+        {
+          id: "r2-pat",
+          type: "pattern",
+          duration: 10,
+          cutoff: 75,
+          config: { patternCount: 6 },
         },
         {
           id: "r3",
@@ -159,6 +192,13 @@ export const useCmsStore = create<CmsState>((set) => ({
           config: { topics: ["Logical Reasoning"], questionCount: 10 },
         },
         {
+          id: "r2-pat",
+          type: "pattern",
+          duration: 10,
+          cutoff: 75,
+          config: { patternCount: 6 },
+        },
+        {
           id: "r3",
           type: "coding",
           duration: 60,
@@ -193,6 +233,13 @@ export const useCmsStore = create<CmsState>((set) => ({
           duration: 30,
           cutoff: 70,
           config: { topics: ["Logical Reasoning"], questionCount: 10 },
+        },
+        {
+          id: "r2-pat",
+          type: "pattern",
+          duration: 10,
+          cutoff: 75,
+          config: { patternCount: 6 },
         },
         {
           id: "r3",

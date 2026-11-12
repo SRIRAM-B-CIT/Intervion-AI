@@ -3,12 +3,12 @@
 import React, { useState, useEffect } from 'react';
 import {
   Brain, Clock, ChevronRight, ChevronLeft, CheckCircle2,
-  AlertCircle, Loader2, Timer, Target, Info, XCircle, Trophy
+  AlertCircle, Loader2, Timer, Target, Info, XCircle, Trophy, Grid3x3,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useCmsStore, AptitudeQuestion } from '../store/useCmsStore';
 import { useAppStore } from '../store/useStore';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, Link } from 'react-router-dom';
 
 // --- Fallback Dummy Data ---
 const DUMMY_QUESTIONS: AptitudeQuestion[] = [
@@ -389,7 +389,16 @@ export default function AptitudeTest() {
           </div>
         </div>
 
-        <div className="flex items-center gap-6">
+        <div className="flex items-center gap-4">
+          {!currentSession && (
+            <Link
+              to="/memory-grid"
+              className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-bold border border-indigo-200 transition-colors"
+            >
+              <Grid3x3 className="w-3.5 h-3.5" />
+              3×3 Memory Grid
+            </Link>
+          )}
           <div className={`flex items-center gap-2 px-5 py-3 rounded-2xl border-2 transition-colors ${timeLeft < 60 ? 'bg-red-50 border-red-200 text-red-600 shadow-[0_0_15px_rgba(239,68,68,0.2)]' : 'bg-zinc-50 border-zinc-100 text-zinc-900'
             }`}>
             <Timer className={`w-5 h-5 ${timeLeft < 60 ? 'animate-pulse' : ''}`} />

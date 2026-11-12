@@ -47,8 +47,8 @@ export default function StudentDashboard() {
 
   const radarData = useMemo(() => {
     return [
-      { subject: 'Aptitude', A: averageForTypes(['aptitude']), fullMark: 100 },
-      { subject: 'Coding', A: averageForTypes(['coding']), fullMark: 100 },
+      { subject: 'Aptitude', A: averageForTypes(['aptitude', 'memory-grid', 'pattern']), fullMark: 100 },
+      { subject: 'Coding', A: averageForTypes(['coding', 'agent-build', 'agent-debug']), fullMark: 100 },
       { subject: 'Soft Skills', A: averageForTypes(['hr', 'gd']), fullMark: 100 },
       { subject: 'Resume', A: averageForTypes(['resume']), fullMark: 100 },
     ];
