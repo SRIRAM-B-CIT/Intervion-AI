@@ -34,6 +34,7 @@ import {
 import CodingAgentPanel from "../components/CodingAgentPanel";
 import { useCmsStore, getActiveRoundContext } from "../store/useCmsStore";
 import { useAppStore } from "../store/useStore";
+import { getCompanyQuestionsForRound } from "../data/companyQuestionBank";
 
 const LANGUAGES = {
   javascript: { label: "JavaScript", editorLanguage: "javascript" },
@@ -81,7 +82,11 @@ export default function CodingLab() {
   const { currentSession, addWarning, submitRound } = useAppStore();
   const { companies } = useCmsStore();
   const navigate = useNavigate();
-  const { currentRound } = getActiveRoundContext(companies, currentSession);
+  const { company: selectedCompany, currentRound } = getActiveRoundContext(companies, currentSession);
+  const companyCodingRefs = React.useMemo(
+    () => (selectedCompany ? getCompanyQuestionsForRound(selectedCompany.name, "coding", 4) : []),
+    [selectedCompany?.name],
+  );
 
   const [problems, setProblems] = useState<CodingProblem[]>([]);
   const [currentIdx, setCurrentIdx] = useState(0);
@@ -528,6 +533,18 @@ export default function CodingLab() {
             <EyeOff size={18} className="text-indigo-600 shrink-0" />
             <p className="text-xs text-indigo-700"><strong>Hidden judging enabled.</strong> Inputs and expected outputs for private edge cases never leave the server.</p>
           </div>
+          {companyCodingRefs.length > 0 && (
+            <div className="rounded-2xl bg-emerald-50/70 border border-emerald-100 p-4 space-y-2">
+              <p className="text-[10px] font-black uppercase tracking-widest text-emerald-700">
+                {selectedCompany?.name} Coding Focus ({companyCodingRefs[0].evidenceBadge})
+              </p>
+              <ul className="text-xs text-zinc-700 space-y-1.5 list-disc pl-4">
+                {companyCodingRefs.map((q) => (
+                  <li key={q.id}>{q.questionText}</li>
+                ))}
+              </ul>
+            </div>
+          )}
         </aside>
 
         <main className="grid grid-rows-[minmax(380px,1.4fr)_minmax(260px,1fr)] gap-4 min-h-0">

@@ -19,6 +19,9 @@ export interface FaceAnalysisResult {
   faceCount: number;
   postureScore: number; // 0 to 100
   feedback: string;
+  eyeContactOk: boolean;
+  postureStraight: boolean;
+  isSmiling: boolean;
   metrics: {
     yaw: number; // degrees: negative = left, positive = right
     pitch: number; // degrees: negative = down, positive = up
@@ -36,6 +39,8 @@ export interface SessionMetricsSummary {
   averageAlignmentScore: number; // 0 - 100
   multipleFacesCount: number;
   stabilityScore: number; // 0 - 100 consistency
+  eyeContactRate: number; // percentage 0 - 100
+  smileEngagementRate: number; // percentage 0 - 100
 }
 
 class FaceLandmarkerService {
@@ -50,6 +55,9 @@ class FaceLandmarkerService {
   private sessionScores: number[] = [];
   private sessionMultipleFaces = 0;
   private sessionCenterPositions: { x: number; y: number }[] = [];
+  private sessionEyeContactFrames = 0;
+  private sessionSmileFrames = 0;
+  private nonSmileStreak = 0;
 
   /**
    * Initializes the MediaPipe FaceLandmarker instance with GPU acceleration,
@@ -115,6 +123,9 @@ class FaceLandmarkerService {
     this.sessionScores = [];
     this.sessionMultipleFaces = 0;
     this.sessionCenterPositions = [];
+    this.sessionEyeContactFrames = 0;
+    this.sessionSmileFrames = 0;
+    this.nonSmileStreak = 0;
     this.lastVideoTime = -1;
   }
 
@@ -162,7 +173,10 @@ class FaceLandmarkerService {
         faceDetected: false,
         faceCount: 0,
         postureScore: 0,
-        feedback: "No face detected in frame",
+        eyeContactOk: false,
+        postureStraight: false,
+        isSmiling: false,
+        feedback: "Low light or face not visible — face the interviewer",
         metrics: null,
       };
     }
@@ -178,7 +192,10 @@ class FaceLandmarkerService {
         faceDetected: true,
         faceCount,
         postureScore: score,
-        feedback: "Multiple faces detected in frame",
+        eyeContactOk: false,
+        postureStraight: false,
+        isSmiling: false,
+        feedback: "Multiple people detected — ensure a solo interview space",
         metrics: null,
       };
     }
@@ -277,22 +294,52 @@ class FaceLandmarkerService {
     const finalScore = Math.round(Math.max(35, Math.min(100, score)));
     this.sessionScores.push(finalScore);
 
-    // Generate concise, neutral feedback tip (3-6 words)
-    let feedback = "Good alignment and posture";
-    if (centerDist > 0.20) {
-      feedback = "Center face in camera view";
-    } else if (absYaw > 20) {
-      feedback = "Turn head toward camera";
-    } else if (pitch < -18) {
-      feedback = "Raise head toward camera";
-    } else if (pitch > 18) {
-      feedback = "Lower head slightly";
-    } else if (absRoll > 12) {
-      feedback = "Keep head level";
+    // 6. Smile / warm expression detection using mouth corners (61, 291) & lip centers (13, 14)
+    const mouthLeft = landmarks[61];
+    const mouthRight = landmarks[291];
+    const upperLip = landmarks[13];
+    const lowerLip = landmarks[14];
+    const mouthWidth = Math.hypot(mouthRight.x - mouthLeft.x, mouthRight.y - mouthLeft.y);
+    const mouthRatio = faceWidth > 0 ? mouthWidth / faceWidth : 0;
+    const cornersAvgY = (mouthLeft.y + mouthRight.y) / 2;
+    const lipCenterY = (upperLip.y + lowerLip.y) / 2;
+    const cornerLift = (lipCenterY - cornersAvgY) / (faceHeight || 1);
+    const isSmiling = mouthRatio > 0.36 || cornerLift > 0.012;
+
+    if (isSmiling) {
+      this.sessionSmileFrames++;
+      this.nonSmileStreak = 0;
+    } else {
+      this.nonSmileStreak++;
+    }
+
+    const eyeContactOk = absYaw <= 12 && absPitch <= 14;
+    if (eyeContactOk) {
+      this.sessionEyeContactFrames++;
+    }
+
+    const postureStraight = absRoll <= 9 && centerDist <= 0.16 && centerY <= 0.62 && faceScale >= 0.18;
+
+    // Generate actionable behavioral coaching feedback for the candidate
+    let feedback = isSmiling
+      ? "Great eye contact, upright posture & warm smile!"
+      : "Great eye contact & posture — keep a gentle smile";
+
+    if (!eyeContactOk) {
+      feedback =
+        pitch < -14
+          ? "Keep eye contact with the interviewer (avoid looking down)"
+          : "Keep eye contact with the interviewer";
+    } else if (absRoll > 9 || centerY > 0.62) {
+      feedback = "Sit straight and keep your shoulders level";
+    } else if (centerDist > 0.18) {
+      feedback = "Sit straight and stay centered in frame";
     } else if (faceScale < 0.18) {
-      feedback = "Move closer to camera";
+      feedback = "Sit closer and face the interviewer clearly";
     } else if (faceScale > 0.70) {
-      feedback = "Step back slightly from camera";
+      feedback = "Sit back slightly for natural framing";
+    } else if (!isSmiling && this.nonSmileStreak >= 8) {
+      feedback = "Remember to make a gentle smile while speaking";
     }
 
     return {
@@ -300,6 +347,9 @@ class FaceLandmarkerService {
       faceCount: 1,
       postureScore: finalScore,
       feedback,
+      eyeContactOk,
+      postureStraight,
+      isSmiling,
       metrics: {
         yaw,
         pitch,
@@ -344,6 +394,11 @@ class FaceLandmarkerService {
       stabilityScore = Math.round(Math.max(40, Math.min(100, 100 - stdDev * 200)));
     }
 
+    const eyeContactRate =
+      faceFrames > 0 ? Math.round((this.sessionEyeContactFrames / faceFrames) * 100) : 0;
+    const smileEngagementRate =
+      faceFrames > 0 ? Math.round((this.sessionSmileFrames / faceFrames) * 100) : 0;
+
     return {
       totalFramesAnalyzed: totalFrames,
       framesWithFace: faceFrames,
@@ -351,6 +406,8 @@ class FaceLandmarkerService {
       averageAlignmentScore,
       multipleFacesCount: this.sessionMultipleFaces,
       stabilityScore,
+      eyeContactRate,
+      smileEngagementRate,
     };
   }
 

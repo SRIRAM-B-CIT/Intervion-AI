@@ -9,6 +9,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { useCmsStore, getActiveRoundContext, AptitudeQuestion } from '../store/useCmsStore';
 import { useAppStore } from '../store/useStore';
 import { useNavigate, Link } from 'react-router-dom';
+import { getCompanyQuestionsForRound } from '../data/companyQuestionBank';
 
 // --- Fallback Dummy Data ---
 const DUMMY_QUESTIONS: AptitudeQuestion[] = [
@@ -88,6 +89,12 @@ async function generateAptitudeQuestions(params: {
 
   const topicChoices = Array.isArray(topics) && topics.length > 0 ? topics : ["General"];
   const topicHint = topicChoices.join(", ");
+  const bankReferences = companyName
+    ? getCompanyQuestionsForRound(companyName, "aptitude", 4).map((q) => q.questionText)
+    : [];
+  const referenceHint = bankReferences.length > 0
+    ? `\n- Company historical assessment focus examples (create original MCQs matching these styles/themes): ${bankReferences.join(" | ")}`
+    : "";
 
   const systemPrompt =
     "You are an expert aptitude test creator. Generate ONLY valid JSON.";
@@ -95,7 +102,7 @@ async function generateAptitudeQuestions(params: {
   const userPrompt = `Generate ${questionCount} aptitude/technical MCQ questions tailored for${companyName ? ` ${companyName}` : ' a fresher assessment'}${roleName ? ` (${roleName})` : ''}${roundName ? ` — Stage: ${roundName}` : ''}.
 
 Rules:
-- Topics to cover (guidance): ${topicHint}
+- Topics to cover (guidance): ${topicHint}${referenceHint}
 - Each question must be single-correct-answer MCQ with exactly 4 options.
 - Difficulty: intermediate.
 - Return ONLY a JSON array of ${questionCount} items.

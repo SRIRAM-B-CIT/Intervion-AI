@@ -4,7 +4,7 @@ import React, { useState, useRef, useEffect } from "react";
 import {
   Video, Mic, MicOff, VideoOff, MessageSquare, User, Sparkles, Send,
   Lightbulb, RotateCcw, Loader2, CheckCircle2, Play, Activity, Briefcase,
-  Volume2, VolumeX, AlertCircle
+  Volume2, VolumeX, AlertCircle, Clock, Database, Eye, Smile
 } from "lucide-react";
 import { motion } from "framer-motion";
 import { useAuthStore, useAppStore } from "../store/useStore";
@@ -17,6 +17,7 @@ import { SupportedLanguage, getLanguageOption, isIndianLanguage } from "../types
 import { sarvamService } from "../services/sarvamService";
 import { speakText, stopAllSpeech } from "../services/ttsService";
 import { audioRecordingService } from "../services/audioRecordingService";
+import { getCompanyQuestionsForRound, type CompanyQuestionRecord } from "../data/companyQuestionBank";
 
 // ==========================================
 // 1. API CONFIGURATION
@@ -48,6 +49,7 @@ export default function HRInterview() {
   const effectiveMarathonRole = marathonRole?.roleName || currentSession?.selectedRoleName || marathonCompany?.targetRole;
   const roundFocusAreas = currentRound?.evaluationAreas?.join(", ") || "";
   const interviewMode = currentRound?.config?.interviewMode || "hr";
+  const roundBucket = interviewMode === "technical" ? "technical" : "hr";
 
   const [hasStarted, setHasStarted] = useState(false);
   const [isFinished, setIsFinished] = useState(false);
@@ -58,6 +60,14 @@ export default function HRInterview() {
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isThinking, setIsThinking] = useState(false);
+  const [isConcluding, setIsConcluding] = useState(false);
+
+  // --- Adaptive Question Bank & Performance State ---
+  const [questionQueue, setQuestionQueue] = useState<CompanyQuestionRecord[]>([]);
+  const [currentQuestionIdx, setCurrentQuestionIdx] = useState(0);
+  const [followUpsOnCurrent, setFollowUpsOnCurrent] = useState(0);
+  const [turnScores, setTurnScores] = useState<number[]>([]);
+  const [timeLeft, setTimeLeft] = useState((currentRound?.duration || 15) * 60);
 
   // --- NEW: Role Selection State ---
   const [selectedRole, setSelectedRole] = useState(effectiveMarathonRole || JOB_ROLES[0]);
@@ -78,9 +88,23 @@ export default function HRInterview() {
   const [confidenceScore, setConfidenceScore] = useState(0);
   const [instantFeedback, setInstantFeedback] = useState("");
   const [isAnalyzing, setIsAnalyzing] = useState(false);
+  const [behaviorStatus, setBehaviorStatus] = useState({
+    eyeContactOk: true,
+    postureStraight: true,
+    isSmiling: false,
+  });
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
-  const [transcripts, setTranscripts] = useState([
+  type TranscriptEntry = {
+    role: string;
+    text: string;
+    time: string;
+    badge?: string;
+    category?: string;
+    sourceUrl?: string;
+  };
+
+  const [transcripts, setTranscripts] = useState<TranscriptEntry[]>([
     {
       role: "interviewer",
       text: `Hello ${user?.name?.split(" ")[0] || "Candidate"}! I'm your AI HR Manager today. I see you're interviewing for the ${selectedRole} position. Let's start with a brief introduction—can you walk me through your background and why you are interested in this specific role?`,
@@ -114,8 +138,15 @@ export default function HRInterview() {
   }, []);
 
   // UNIFIED VOICE ENGINE (Sarvam AI TTS primary on web, with Web Speech & Capacitor fallbacks)
-  const speakInterviewer = async (text: string, cacheKey?: string) => {
+  const speakInterviewer = async (text: string, cacheKey?: string, onFinished?: () => void) => {
     setSarvamError(null);
+    let finishedCalled = false;
+    const finishOnce = () => {
+      if (finishedCalled) return;
+      finishedCalled = true;
+      setIsPlayingAudio(false);
+      onFinished?.();
+    };
     await speakText(text, {
       language: selectedLanguage,
       gender: hrGender === "female" ? "female" : "male",
@@ -123,33 +154,43 @@ export default function HRInterview() {
       rate: 1.0,
       cacheKey,
       onStart: () => setIsPlayingAudio(true),
-      onEnd: () => setIsPlayingAudio(false),
+      onEnd: finishOnce,
     });
   };
 
-  const getInitialGreeting = (lang: SupportedLanguage, name: string, role: string) => {
+  const getInitialGreeting = (
+    lang: SupportedLanguage,
+    name: string,
+    role: string,
+    firstQuestion?: CompanyQuestionRecord,
+  ) => {
     const candidateName = name.split(" ")[0] || "Candidate";
     switch (lang) {
       case "hi-IN":
-        return `नमस्ते ${candidateName}! मैं आज आपकी AI HR मैनेजर हूँ। मैं देख रही हूँ कि आप ${role} पद के लिए इंटरव्यू दे रहे हैं। आइए एक संक्षिप्त परिचय से शुरुआत करते हैं—कृपया अपनी पृष्ठभूमि के बारे में बताएं और आप इस भूमिका में क्यों रुचि रखते हैं?`;
+        return `नमस्ते ${candidateName}! मैं आज आपकी AI HR मैनेजर हूँ। मैं देख रही हूँ कि आप ${role} पद के लिए इंटरव्यू दे रहे हैं।${firstQuestion ? ` आइए इस प्रश्न से शुरुआत करते हैं: ${firstQuestion.questionText}` : " आइए एक संक्षिप्त परिचय से शुरुआत करते हैं—कृपया अपनी पृष्ठभूमि के बारे में बताएं।"}`;
       case "ta-IN":
-        return `வணக்கம் ${candidateName}! நான் இன்று உங்கள் AI HR மேனேஜர். நீங்கள் ${role} பணிக்காக நேர்காணலில் பங்கேற்கிறீர்கள் என்று அறிகிறேன். ஒரு சிறிய அறிமுகத்துடன் தொடங்குவோம்—உங்கள் பின்னணி மற்றும் இந்த பணியில் உங்களுக்கு ஏன் ஆர்வம் உள்ளது என்பதைப் பற்றி பகிருங்கள்?`;
+        return `வணக்கம் ${candidateName}! நான் இன்று உங்கள் AI HR மேனேஜர். நீங்கள் ${role} பணிக்காக நேர்காணலில் பங்கேற்கிறீர்கள் என்று அறிகிறேன்.${firstQuestion ? ` இந்தக் கேள்வியுடன் தொடங்குவோம்: ${firstQuestion.questionText}` : " உங்கள் பின்னணி மற்றும் இந்த பணியில் உங்களுக்கு ஏன் ஆர்வம் உள்ளது என்பதைப் பற்றி பகிருங்கள்?"}`;
       case "te-IN":
-        return `నమస్కారం ${candidateName}! నేను ఈరోజు మీ AI HR మేనేజర్ని. మీరు ${role} స్థానం కోసం ఇంటర్వ్యూకి హాజరవుతున్నారని తెలుస్తోంది. క్లుప్తమైన పరిచయంతో ప్రారంభిద్దాం—మీ నేపథ్యం మరియు ఈ ఉద్యోగంపై మీకు ఎందుకు ఆసక్తి ఉందో వివరించగలరా?`;
+        return `నమస్కారం ${candidateName}! నేను ఈరోజు మీ AI HR మేనేజర్ని. మీరు ${role} స్థానం కోసం ఇంటర్వ్యూకి హాజరవుతున్నారని తెలుస్తోంది.${firstQuestion ? ` ఈ ప్రశ్నతో ప్రారంభిద్దాం: ${firstQuestion.questionText}` : " మీ నేపథ్యం మరియు ఈ ఉద్యోగంపై మీకు ఎందుకు ఆసక్తి ఉందో వివరించగలరా?"}`;
       case "ml-IN":
-        return `നമസ്കാരം ${candidateName}! ഞാൻ ഇന്ന് നിങ്ങളുടെ AI HR മാനേജരാണ്. നിങ്ങൾ ${role} തസ്തികയിലേക്ക് ഇൻ്റർവ്യൂവിൽ പങ്കെടുക്കുകയാണെന്ന് കാണുന്നു. ഒരു ലഘുവായ ആമുഖത്തോടെ നമുക്ക് ആരംഭിക്കാം—നിങ്ങളുടെ പശ്ചാത്തലത്തെക്കുറിച്ചും ഈ റോളിൽ നിങ്ങൾക്ക് താൽപ്പര്യമുള്ളത് എന്തുകൊണ്ടാണെന്നും പറയാമോ?`;
+        return `നമസ്കാരം ${candidateName}! ഞാൻ ഇന്ന് നിങ്ങളുടെ AI HR മാനേജരാണ്. നിങ്ങൾ ${role} തസ്തികയിലേക്ക് ഇൻ്റർവ്യൂവിൽ പങ്കെടുക്കുകയാണെന്ന് കാണുന്നു.${firstQuestion ? ` ഈ ചോദ്യത്തോടെ ആരംഭിക്കാം: ${firstQuestion.questionText}` : " നിങ്ങളുടെ പശ്ചാത്തലത്തെക്കുറിച്ചും ഈ റോളിൽ നിങ്ങൾക്ക് താൽപ്പര്യമുള്ളത് എന്തുകൊണ്ടാണെന്നും പറയാമോ?"}`;
       case "en":
       default:
         if (marathonCompany && currentRound) {
-          if (interviewMode === "technical") {
-            return `Hello ${candidateName}! Welcome to the ${currentRound.roundName || "Technical Interview"} stage for the ${role} role at ${marathonCompany.name}. Today we'll focus on ${roundFocusAreas || "core technical skills and projects"}. Let's begin—can you briefly walk me through your strongest technical project and the architecture decisions behind it?`;
+          const introLine =
+            interviewMode === "technical"
+              ? `Hello ${candidateName}! Welcome to the ${currentRound.roundName || "Technical Interview"} stage for ${role} at ${marathonCompany.name}.`
+              : interviewMode === "communication"
+                ? `Hello ${candidateName}! Welcome to the ${currentRound.roundName || "Communication Screening"} for ${marathonCompany.name} (${role}). Speak clearly and naturally.`
+                : `Hello ${candidateName}! Welcome to the ${currentRound.roundName || "HR Interview"} for ${role} at ${marathonCompany.name}.`;
+          if (firstQuestion) {
+            return `${introLine} Let's begin with your first question: ${firstQuestion.questionText}`;
           }
-          if (interviewMode === "communication") {
-            return `Hello ${candidateName}! Welcome to the ${currentRound.roundName || "Communication Screening"} for ${marathonCompany.name} (${role}). Speak naturally and clearly—to get started, please introduce yourself and tell me about a recent technical concept you explained to a teammate.`;
-          }
-          return `Hello ${candidateName}! Welcome to the ${currentRound.roundName || "Interview"} for the ${role} role at ${marathonCompany.name}. We'll explore ${roundFocusAreas || "your background, ownership, and role fit"}. To start, could you tell me about yourself and why ${marathonCompany.name} excites you?`;
+          return `${introLine} Let's start with a brief introduction—walk me through your background and key projects.`;
         }
-        return `Hello ${candidateName}! I'm your AI HR Manager today. I see you're interviewing for the ${role} position. Let's start with a brief introduction—can you walk me through your background and why you are interested in this specific role?`;
+        return firstQuestion
+          ? `Hello ${candidateName}! I'm your AI Interviewer for ${role}. Let's start with our first question: ${firstQuestion.questionText}`
+          : `Hello ${candidateName}! I'm your AI HR Manager today. I see you're interviewing for the ${role} position. Let's start with a brief introduction—can you walk me through your background and why you are interested in this specific role?`;
     }
   };
 
@@ -181,16 +222,33 @@ export default function HRInterview() {
   }, []);
 
   const handleStartInterview = () => {
+    const bankQuestions = getCompanyQuestionsForRound(
+      marathonCompany?.name,
+      roundBucket,
+      5,
+      interviewMode,
+    );
+    setQuestionQueue(bankQuestions);
+    setCurrentQuestionIdx(0);
+    setFollowUpsOnCurrent(0);
+    setTurnScores([]);
+    setIsConcluding(false);
+    setTimeLeft((currentRound?.duration || 15) * 60);
+
     setHasStarted(true);
     faceLandmarkerService.resetSession();
     sarvamService.stopAudio();
 
-    const introText = getInitialGreeting(selectedLanguage, user?.name || "Candidate", selectedRole);
+    const firstQ = bankQuestions[0];
+    const introText = getInitialGreeting(selectedLanguage, user?.name || "Candidate", selectedRole, firstQ);
 
     setTranscripts([{
       role: "interviewer",
       text: introText,
       time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+      badge: firstQ?.evidenceBadge,
+      category: firstQ?.category,
+      sourceUrl: firstQ?.sourceUrl,
     }]);
 
     speakInterviewer(introText, "hr-intro");
@@ -298,7 +356,7 @@ export default function HRInterview() {
       // Initialize FaceLandmarker (GPU with CPU fallback)
       faceLandmarkerService.initialize().then(() => {
         if (isCancelled) return;
-        setInstantFeedback("Good alignment and posture");
+        setInstantFeedback("Keep eye contact with the interviewer & sit straight");
       }).catch((err) => {
         console.warn("FaceLandmarker initialization warning:", err);
       });
@@ -315,6 +373,11 @@ export default function HRInterview() {
             if (analysis && !isCancelled) {
               setConfidenceScore(analysis.postureScore);
               setInstantFeedback(analysis.feedback);
+              setBehaviorStatus({
+                eyeContactOk: analysis.eyeContactOk,
+                postureStraight: analysis.postureStraight,
+                isSmiling: analysis.isSmiling,
+              });
             }
           } catch (err) {
             console.warn("Facial analysis frame error:", err);
@@ -355,23 +418,75 @@ export default function HRInterview() {
     };
   }, []);
 
+  // Round countdown timer — auto-concludes when timer expires
+  useEffect(() => {
+    if (!hasStarted || isFinished || isConcluding || isSubmitting) return;
+    if (timeLeft <= 0) {
+      void finalizeInterview(transcripts, turnScores);
+      return;
+    }
+    const timer = setInterval(() => {
+      setTimeLeft((prev) => Math.max(0, prev - 1));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [hasStarted, isFinished, isConcluding, isSubmitting, timeLeft]);
+
+  const formatTimer = (secs: number) => {
+    const mins = Math.floor(secs / 60);
+    const rem = secs % 60;
+    return `${mins}:${rem.toString().padStart(2, "0")}`;
+  };
+
+  function parseAdaptiveResponse(raw: string, fallbackScore: number): {
+    score: number;
+    action: "follow_up" | "next_question" | "conclude";
+    reply: string;
+  } {
+    const evalMatch = raw.match(/<eval\b([^>]*)\/?>/i);
+    let score = fallbackScore;
+    let action: "follow_up" | "next_question" | "conclude" = "next_question";
+
+    if (evalMatch) {
+      const attrs = evalMatch[1];
+      const scoreMatch = attrs.match(/score=["']?(\d{1,3})["']?/i);
+      if (scoreMatch) {
+        score = Math.min(100, Math.max(0, parseInt(scoreMatch[1], 10)));
+      }
+      const actionMatch = attrs.match(/action=["']?(follow_up|next_question|conclude)["']?/i);
+      if (actionMatch) {
+        action = actionMatch[1].toLowerCase() as "follow_up" | "next_question" | "conclude";
+      }
+    }
+
+    const replyMatch = raw.match(/<reply>([\s\S]*?)<\/reply>/i);
+    let reply = replyMatch
+      ? replyMatch[1].trim()
+      : raw.replace(/<eval\b[^>]*\/?>/gi, "").replace(/<\/?reply>/gi, "").trim();
+
+    if (!reply) {
+      reply = "Thank you for sharing your response.";
+    }
+
+    return { score, action, reply };
+  }
+
   // ==========================================
-  // MODEL 2: CHAT ENGINE USING GROQ (LLAMA 3)
+  // MODEL 2: ADAPTIVE INTERVIEW ENGINE
   // ==========================================
   const handleSendMessage = async () => {
-    if (!inputText.trim() || isThinking) return;
+    if (!inputText.trim() || isThinking || isConcluding || isSubmitting) return;
 
     if (isMicOn) {
       if (selectedLanguage === "en") recognitionRef.current?.stop();
       else audioRecordingService.cancelRecording();
       setIsMicOn(false);
     }
-    sarvamService.stopAudio();
-    if ("speechSynthesis" in window && window.speechSynthesis) window.speechSynthesis.cancel();
+    void stopAllSpeech();
 
-    const newMessage = {
+    const answerText = inputText.trim();
+    const newMessage: TranscriptEntry = {
       role: "user",
-      text: inputText.trim(),
+      text: answerText,
       time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
     };
 
@@ -381,52 +496,96 @@ export default function HRInterview() {
     setIsThinking(true);
     setSarvamError(null);
 
+    // Heuristic baseline score if model omits tag
+    const wordCount = answerText.split(/\s+/).filter(Boolean).length;
+    const fallbackTurnScore = Math.min(88, Math.max(45, 50 + wordCount * 1.4));
+
+    const userTurnsSoFar = newTranscripts.filter((m) => m.role === "user").length;
+    const nextQIndex = currentQuestionIdx + 1;
+    const nextBankQuestion = questionQueue[nextQIndex];
+    const currentBankQuestion = questionQueue[currentQuestionIdx];
+    const hasMoreQuestions = nextQIndex < questionQueue.length;
+    const mustConclude = !hasMoreQuestions && followUpsOnCurrent >= 1;
+    const timeNearlyUp = timeLeft <= 75;
+
     try {
-      const formattedHistory = newTranscripts.map(msg => ({
-        role: msg.role === 'interviewer' ? 'assistant' : 'user',
-        content: msg.text
+      const formattedHistory = newTranscripts.map((msg) => ({
+        role: msg.role === "interviewer" ? "assistant" : "user",
+        content: msg.text,
       }));
 
       const langOpt = getLanguageOption(selectedLanguage);
-      let systemPrompt = "";
+
+      const bankContext = questionQueue.length
+        ? `ACTIVE QUESTION BANK (${marathonCompany?.name || "General"} - ${roundBucket.toUpperCase()} ROUND):
+Current Question (#${currentQuestionIdx + 1}/${questionQueue.length}): "${currentBankQuestion?.questionText || ""}" [Source: ${currentBankQuestion?.evidenceBadge || "Practice"}]
+${hasMoreQuestions ? `Next Question (#${nextQIndex + 1}/${questionQueue.length}): "${nextBankQuestion.questionText}" [Source: ${nextBankQuestion.evidenceBadge}]` : "No remaining bank questions after this one."}
+Follow-ups already asked on current question: ${followUpsOnCurrent} (max allowed: 1).
+Total candidate turns so far: ${userTurnsSoFar}.
+Time remaining: ${Math.floor(timeLeft / 60)}m ${timeLeft % 60}s.
+
+CRITICAL DATASET RULE: Never claim "Role-Aligned Practice" questions were historically asked by ${marathonCompany?.name || "the company"}.`
+        : "";
 
       const companyContext = marathonCompany
         ? `You are conducting the "${currentRound?.roundName || "Interview"}" (${interviewMode.toUpperCase()} round) at ${marathonCompany.name} for the fresher role "${selectedRole}". Focus evaluation areas: ${roundFocusAreas || "Role fit, problem solving, communication"}.`
-        : `You are a Senior HR Interviewer. You are interviewing ${user?.name || "a candidate"} for the role of ${selectedRole}.`;
+        : `You are a Senior HR Interviewer interviewing ${user?.name || "a candidate"} for the role of ${selectedRole}.`;
 
-      if (selectedLanguage === "en") {
-        systemPrompt = `${companyContext}
-        Candidate Name: ${user?.name || "Candidate"}.
-        Your tone should be ${hrTone || "professional"}. 
-        Keep your responses extremely conversational, brief (1-3 sentences max), and ask ONE relevant follow-up question tailored to this specific company round (${currentRound?.roundName || "HR"}) and ${selectedRole} position. Do not output markdown.`;
-      } else {
-        // MULTILINGUAL PROMPT FOR HINDI / TAMIL / TELUGU / MALAYALAM
-        systemPrompt = `${companyContext}
-        Candidate Name: ${user?.name || "Candidate"}.
-        Your tone should be ${hrTone || "professional"}.
-        LANGUAGE REQUIREMENT: Respond STRICTLY in ${langOpt.label} (${langOpt.nativeName}) script.
-        Common technical terms, frameworks, tools, company names, and programming keywords (such as React, TypeScript, Python, API, Git, Cloud, AWS, Database, Frontend) should remain in English where natural in professional Indian tech interviews.
-        Keep your response natural, conversational, brief (1-3 sentences max), and ask ONE relevant follow-up question based on the candidate's last answer. Do not output markdown or prefixes like "HR:".`;
-      }
+      const adaptiveInstructions = `
+ADAPTIVE DECISION RULES:
+1. Score the candidate's latest answer from 0 to 100 based on technical/behavioral accuracy, clarity, concrete examples, and relevance.
+2. Choose exactly ONE action:
+   - "follow_up": Use ONLY if followUpsOnCurrent < 1 AND the answer was vague, incomplete, or skipped a crucial detail. Ask 1 concise probing follow-up on the current topic.
+   - "next_question": Use if the candidate answered sufficiently OR followUpsOnCurrent >= 1 AND there is a Next Question remaining. Acknowledge their answer in 1 brief sentence, then ask the Next Question naturally.
+   - "conclude": Use if (a) there are NO remaining bank questions and you're ready to wrap up, OR (b) total turns >= 3 and candidate performance is unmistakably strong (>=88 consistently) or clearly insufficient (<45 consistently), OR (c) time remaining is under 75s. Deliver a polite 1-2 sentence closing remark thanking them and stating this round is complete.
+${mustConclude || timeNearlyUp ? 'NOTE: You MUST choose action="conclude" now and wrap up politely.' : ""}
+${!hasMoreQuestions && followUpsOnCurrent >= 1 ? 'NOTE: All planned questions are covered; set action="conclude".' : ""}
+
+STRICT OUTPUT FORMAT (output ONLY these two XML tags, nothing else):
+<eval score="0-100" action="follow_up|next_question|conclude" />
+<reply>Your spoken response (1-3 sentences max, no markdown, no prefixes).</reply>`;
+
+      const langInstruction =
+        selectedLanguage === "en"
+          ? "Respond in natural, conversational English."
+          : `LANGUAGE REQUIREMENT FOR <reply>: Respond STRICTLY in ${langOpt.label} (${langOpt.nativeName}) script. Keep common technical terms (React, SQL, OOP, API, Git, Cloud) in English where natural.`;
+
+      const behaviorContext = isCameraOn
+        ? `LIVE CANDIDATE BODY LANGUAGE & NON-VERBAL TELEMETRY:
+- Overall presence score: ${confidenceScore}%
+- Eye contact with interviewer: ${behaviorStatus.eyeContactOk ? "Good" : "Looking away / down"}
+- Sitting upright & level posture: ${behaviorStatus.postureStraight ? "Straight" : "Slouching / off-center"}
+- Warm smile / facial engagement: ${behaviorStatus.isSmiling ? "Warm smile detected" : "Neutral / tense"}
+- Live coaching tip shown to candidate: "${instantFeedback || "Observing"}"
+If eye contact is off, posture is slouching, or the candidate looks tense across turns, gently and naturally weave ONE brief coaching cue (e.g., reminding them to keep eye contact, sit straight, or smile warmly) into your acknowledgement before continuing.`
+        : "Candidate camera is off; evaluate solely on verbal/written response.";
+
+      const systemPrompt = `${companyContext}
+Candidate Name: ${user?.name || "Candidate"}.
+Tone: ${hrTone || "professional"}.
+${bankContext}
+${behaviorContext}
+${langInstruction}
+${adaptiveInstructions}`;
 
       formattedHistory.unshift({
         role: "system",
-        content: systemPrompt
+        content: systemPrompt,
       });
 
-      let aiResponseText = "";
+      let rawModelOutput = "";
       for (const model of WORKING_GROQ_MODELS) {
         try {
           const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
             method: "POST",
             headers: {
-              "Authorization": `Bearer ${GROQ_API_KEY}`,
+              Authorization: `Bearer ${GROQ_API_KEY}`,
               "Content-Type": "application/json",
             },
             body: JSON.stringify({
               model,
               messages: formattedHistory,
-              temperature: 0.7,
+              temperature: 0.6,
               max_completion_tokens: 512,
             }),
           });
@@ -438,7 +597,7 @@ export default function HRInterview() {
           const data = await response.json();
           const content = data?.choices?.[0]?.message?.content?.trim();
           if (content) {
-            aiResponseText = content;
+            rawModelOutput = content;
             break;
           }
         } catch (err) {
@@ -446,77 +605,156 @@ export default function HRInterview() {
         }
       }
 
-      // If Groq models failed, fallback to Gemini HR generator
-      if (!aiResponseText) {
+      if (!rawModelOutput) {
         try {
-          const geminiHistory = newTranscripts.map((t) => ({
-            role: t.role,
-            text: t.text,
-          }));
-          aiResponseText = await generateHRResponse(geminiHistory);
-        } catch (geminiErr) {
-          console.error("Gemini HR fallback failed:", geminiErr);
-          aiResponseText = selectedLanguage === "en"
-            ? "Could you elaborate on how your background prepares you for this role?"
-            : "क्या आप विस्तार से बता सकते हैं कि आपका अनुभव आपको इस पद के लिए कैसे तैयार करता है?";
+          const geminiHistory = newTranscripts.map((t) => ({ role: t.role, text: t.text }));
+          const geminiReply = await generateHRResponse(geminiHistory);
+          rawModelOutput = `<eval score="${Math.round(fallbackTurnScore)}" action="${hasMoreQuestions ? "next_question" : "conclude"}" /><reply>${geminiReply}</reply>`;
+        } catch {
+          const fallbackText = hasMoreQuestions
+            ? `Thank you. Moving to the next question: ${nextBankQuestion.questionText}`
+            : "Thank you for your thoughtful responses. We have covered all questions for this round and will wrap up your evaluation now.";
+          rawModelOutput = `<eval score="${Math.round(fallbackTurnScore)}" action="${hasMoreQuestions ? "next_question" : "conclude"}" /><reply>${fallbackText}</reply>`;
         }
       }
 
-      setTranscripts((prev) => [
-        ...prev,
-        {
-          role: "interviewer",
-          text: aiResponseText,
-          time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
-        },
-      ]);
-      speakInterviewer(aiResponseText, `hr-${newTranscripts.length}`);
+      const parsed = parseAdaptiveResponse(rawModelOutput, Math.round(fallbackTurnScore));
+      let finalAction = parsed.action;
+
+      // Enforce hard bounds so round progresses reliably and never loops infinitely
+      if (finalAction === "follow_up" && followUpsOnCurrent >= 1) {
+        finalAction = hasMoreQuestions ? "next_question" : "conclude";
+      }
+      if (finalAction === "next_question" && !hasMoreQuestions) {
+        finalAction = "conclude";
+      }
+      if (userTurnsSoFar >= 7 || mustConclude || timeNearlyUp) {
+        finalAction = "conclude";
+      }
+
+      const updatedScores = [...turnScores, parsed.score];
+      setTurnScores(updatedScores);
+
+      let askedMeta: CompanyQuestionRecord | undefined;
+      if (finalAction === "next_question" && hasMoreQuestions) {
+        setCurrentQuestionIdx(nextQIndex);
+        setFollowUpsOnCurrent(0);
+        askedMeta = nextBankQuestion;
+      } else if (finalAction === "follow_up") {
+        setFollowUpsOnCurrent((prev) => prev + 1);
+      }
+
+      const aiMsg: TranscriptEntry = {
+        role: "interviewer",
+        text: parsed.reply,
+        time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+        badge: askedMeta?.evidenceBadge,
+        category: askedMeta?.category,
+        sourceUrl: askedMeta?.sourceUrl,
+      };
+      const updatedTranscripts = [...newTranscripts, aiMsg];
+      setTranscripts(updatedTranscripts);
+
+      if (finalAction === "conclude") {
+        setIsConcluding(true);
+        let finalized = false;
+        const triggerWrapUp = () => {
+          if (finalized) return;
+          finalized = true;
+          setTimeout(() => {
+            void finalizeInterview(updatedTranscripts, updatedScores);
+          }, 900);
+        };
+        // Safety timeout in case voice synthesis takes long
+        const wrapSafety = setTimeout(triggerWrapUp, 9000);
+        void speakInterviewer(parsed.reply, `hr-${newTranscripts.length}`, () => {
+          clearTimeout(wrapSafety);
+          triggerWrapUp();
+        });
+      } else {
+        void speakInterviewer(parsed.reply, `hr-${newTranscripts.length}`);
+      }
     } catch (error) {
       console.error(error);
       const errGreeting = selectedLanguage === "en"
         ? "I am having trouble connecting. Could you repeat that?"
         : "संपर्क करने में कुछ कठिनाई हो रही है। क्या आप इसे दोहरा सकते हैं?";
-      speakInterviewer(errGreeting);
+      void speakInterviewer(errGreeting);
     } finally {
       setIsThinking(false);
     }
   };
 
-  const handleSubmit = async () => {
+  const finalizeInterview = async (
+    finalTranscripts: TranscriptEntry[] = transcripts,
+    finalScores: number[] = turnScores,
+  ) => {
+    if (isSubmitting || isFinished) return;
     setIsSubmitting(true);
     recognitionRef.current?.stop();
-    if ("speechSynthesis" in window && window.speechSynthesis) window.speechSynthesis.cancel();
+    void stopAllSpeech();
 
     try {
       const sessionSummary = faceLandmarkerService.getSessionSummary();
-      const avgConfidence = sessionSummary.averageAlignmentScore || confidenceScore || 80;
+      const avgPosture = sessionSummary.averageAlignmentScore || confidenceScore || 78;
 
+      const avgAnswerScore =
+        finalScores.length > 0
+          ? finalScores.reduce((acc, s) => acc + s, 0) / finalScores.length
+          : 60;
+
+      // Real performance score: 80% answer quality across turns + 20% posture/engagement
+      const computedScore = Math.max(
+        10,
+        Math.min(100, Math.round(avgAnswerScore * 0.8 + avgPosture * 0.2)),
+      );
+
+      const roundLabel = currentRound?.roundName || (roundBucket === "technical" ? "Technical Interview" : "HR Interview");
       const performanceData = {
-        transcripts,
+        company: marathonCompany?.name || "General",
+        round: roundLabel,
+        interviewMode,
+        role: selectedRole,
+        questionsCovered: questionQueue.slice(0, currentQuestionIdx + 1).map((q) => ({
+          question: q.questionText,
+          category: q.category,
+          evidenceBadge: q.evidenceBadge,
+        })),
+        turnScores: finalScores,
+        transcripts: finalTranscripts.map((t) => ({ role: t.role, text: t.text })),
         hrTone,
         hrGender,
-        role: selectedRole,
-        duration: "15 minutes",
-        averageConfidence: avgConfidence,
+        averageConfidence: avgPosture,
         facialAnalysis: {
-          averagePostureScore: avgConfidence,
+          averagePostureScore: avgPosture,
           faceVisibilityRate: `${sessionSummary.faceVisibilityRate}%`,
+          eyeContactRate: `${sessionSummary.eyeContactRate}%`,
+          smileEngagementRate: `${sessionSummary.smileEngagementRate}%`,
           positionStability: `${sessionSummary.stabilityScore}%`,
           totalFramesAnalyzed: sessionSummary.totalFramesAnalyzed,
-        }
+        },
       };
-      const feedback = await generateRoundFeedback("HR Interview", performanceData);
 
-      const score = Math.floor(Math.random() * 20) + 75;
-      if (submitRound) submitRound(score, feedback);
+      const feedback = await generateRoundFeedback(
+        `${marathonCompany?.name ? `${marathonCompany.name} ` : ""}${roundLabel}`,
+        performanceData,
+      );
+
+      if (submitRound) submitRound(computedScore, feedback);
 
       setFinalFeedback(feedback);
       setIsFinished(true);
     } catch (error) {
+      console.error("Finalize interview failed:", error);
       alert("Failed to generate feedback. Please try again.");
+      setIsConcluding(false);
     } finally {
       setIsSubmitting(false);
     }
+  };
+
+  const handleSubmit = async () => {
+    await finalizeInterview(transcripts, turnScores);
   };
 
   const renderFormattedFeedback = (text: string) => {
@@ -652,14 +890,26 @@ export default function HRInterview() {
         {/* Left: Chat Area */}
         <div className="flex-1 flex flex-col min-w-0 bg-white relative">
           {/* Top In-Round Header */}
-          <div className="flex items-center justify-between px-6 py-3 border-b border-zinc-100 bg-zinc-50/70 shrink-0">
-            <div className="flex items-center gap-2">
-              <span className="text-[10px] font-black uppercase text-zinc-400 tracking-wider">Role:</span>
-              <span className="text-xs font-bold text-zinc-800 bg-white px-2.5 py-1 rounded-lg border border-zinc-200">
-                {selectedRole}
+          <div className="flex flex-wrap items-center justify-between gap-3 px-6 py-3 border-b border-zinc-100 bg-zinc-50/70 shrink-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-[10px] font-black uppercase text-zinc-400 tracking-wider">
+                {marathonCompany ? `${marathonCompany.name}:` : "Role:"}
               </span>
+              <span className="text-xs font-bold text-zinc-800 bg-white px-2.5 py-1 rounded-lg border border-zinc-200">
+                {currentRound?.roundName || selectedRole}
+              </span>
+              {questionQueue.length > 0 && (
+                <span className="text-[10px] font-black uppercase tracking-wider px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 inline-flex items-center gap-1">
+                  <Database className="w-3 h-3" />
+                  Q{Math.min(currentQuestionIdx + 1, questionQueue.length)}/{questionQueue.length}
+                </span>
+              )}
             </div>
             <div className="flex items-center gap-3">
+              <div className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-lg border font-mono text-xs font-bold ${timeLeft <= 90 ? "bg-red-50 border-red-200 text-red-600 animate-pulse" : "bg-white border-zinc-200 text-zinc-700"}`}>
+                <Clock className="w-3.5 h-3.5" />
+                {formatTimer(timeLeft)}
+              </div>
               <LanguageSelector
                 value={selectedLanguage}
                 onChange={setSelectedLanguage}
@@ -715,6 +965,24 @@ export default function HRInterview() {
                   </div>
                   <div className={`flex flex-col ${t.role === "interviewer" ? "items-start" : "items-end"} max-w-[80%]`}>
                     <div className={`p-4 rounded-2xl text-sm leading-relaxed shadow-sm border ${t.role === "interviewer" ? "bg-white text-zinc-900 border-zinc-100 rounded-tl-none" : "bg-emerald-50 text-emerald-900 border-emerald-100 rounded-tr-none"}`}>
+                      {t.role === "interviewer" && t.badge && (
+                        <div className="flex flex-wrap items-center gap-1.5 mb-2">
+                          <span className={`text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full border ${
+                            t.badge === "Candidate-Reported"
+                              ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                              : t.badge === "Public Roundup"
+                                ? "bg-indigo-50 text-indigo-700 border-indigo-200"
+                                : "bg-zinc-100 text-zinc-600 border-zinc-200"
+                          }`}>
+                            {t.badge}
+                          </span>
+                          {t.category && (
+                            <span className="text-[9px] font-bold text-zinc-400 uppercase tracking-wider">
+                              {t.category}
+                            </span>
+                          )}
+                        </div>
+                      )}
                       {t.text}
                       {t.role === "interviewer" && (
                         <div className="mt-2.5 pt-2 border-t border-zinc-100 flex items-center gap-2">
@@ -757,6 +1025,12 @@ export default function HRInterview() {
                   </div>
                 </motion.div>
               )}
+              {isConcluding && (
+                <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 flex items-center justify-center gap-3 text-xs font-bold text-emerald-800">
+                  <Loader2 className="w-4 h-4 animate-spin text-emerald-600" />
+                  <span>Interview concluded based on your responses. Generating your review...</span>
+                </motion.div>
+              )}
               <div ref={chatEndRef} />
             </div>
           </div>
@@ -767,7 +1041,7 @@ export default function HRInterview() {
               <button
                 type="button"
                 onClick={toggleMic}
-                disabled={isTranscribing || isThinking}
+                disabled={isTranscribing || isThinking || isConcluding || isSubmitting}
                 className={`h-[60px] px-6 rounded-2xl flex items-center gap-2 font-bold transition-all shadow-sm border disabled:opacity-50 ${isMicOn
                     ? "bg-red-50 text-red-600 border-red-200 hover:bg-red-100 animate-pulse"
                     : isTranscribing
@@ -797,13 +1071,13 @@ export default function HRInterview() {
                 value={inputText}
                 onChange={(e) => setInputText(e.target.value)}
                 onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); handleSendMessage(); } }}
-                placeholder={isMicOn ? "Listening... (Hit send when done)" : "Type your response or click Speak..."}
-                disabled={isThinking}
+                placeholder={isConcluding ? "Interview finished. Loading review..." : isMicOn ? "Listening... (Hit send when done)" : "Type your response or click Speak..."}
+                disabled={isThinking || isConcluding || isSubmitting}
                 rows={2}
                 className="flex-1 p-4 rounded-2xl bg-zinc-50 border border-zinc-200 focus:bg-white focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10 transition-all text-sm font-medium disabled:opacity-50 resize-none overflow-y-auto"
               />
 
-              <button onClick={handleSendMessage} disabled={!inputText.trim() || isThinking} className="h-[60px] w-[60px] flex items-center justify-center bg-emerald-500 text-white rounded-2xl hover:bg-emerald-600 transition-all disabled:opacity-50 shadow-md flex-shrink-0">
+              <button onClick={handleSendMessage} disabled={!inputText.trim() || isThinking || isConcluding || isSubmitting} className="h-[60px] w-[60px] flex items-center justify-center bg-emerald-500 text-white rounded-2xl hover:bg-emerald-600 transition-all disabled:opacity-50 shadow-md flex-shrink-0">
                 <Send className="w-6 h-6" />
               </button>
             </div>
@@ -837,25 +1111,79 @@ export default function HRInterview() {
               <div className="flex items-center justify-between">
                 <h4 className="text-[10px] font-black text-zinc-400 uppercase tracking-widest flex items-center gap-1.5">
                   <Activity size={14} className={isAnalyzing ? "text-emerald-500 animate-pulse" : "text-zinc-400"} />
-                  Live Posture
+                  Body Language &amp; Presence
                 </h4>
+                <span className={`text-xs font-black px-2 py-0.5 rounded-full ${
+                  confidenceScore > 75 ? "bg-emerald-50 text-emerald-700" :
+                  confidenceScore > 45 ? "bg-amber-50 text-amber-700" :
+                  "bg-red-50 text-red-700"
+                }`}>
+                  {confidenceScore}%
+                </span>
               </div>
 
-              <div>
-                <div className="flex justify-between items-end mb-1">
-                  <span className="text-2xl font-black text-zinc-900 tracking-tight">{confidenceScore}%</span>
+              <div className="h-2 w-full bg-zinc-100 rounded-full overflow-hidden">
+                <motion.div
+                  initial={{ width: 0 }}
+                  animate={{ width: `${confidenceScore}%` }}
+                  className={`h-full ${confidenceScore > 75 ? 'bg-emerald-500' : confidenceScore > 45 ? 'bg-amber-500' : 'bg-red-500'}`}
+                />
+              </div>
+
+              {/* Behavioral Indicators */}
+              <div className="grid grid-cols-3 gap-1.5">
+                <div className={`px-2 py-2 rounded-xl border text-center transition-colors ${
+                  behaviorStatus.eyeContactOk
+                    ? "bg-emerald-50/70 border-emerald-200 text-emerald-700"
+                    : "bg-amber-50 border-amber-200 text-amber-700"
+                }`}>
+                  <Eye size={13} className="mx-auto mb-1" />
+                  <p className="text-[9px] font-bold leading-tight">Eye Contact</p>
+                  <p className="text-[8px] font-semibold opacity-80">
+                    {behaviorStatus.eyeContactOk ? "Steady" : "Look Here"}
+                  </p>
                 </div>
-                <div className="h-2 w-full bg-zinc-100 rounded-full overflow-hidden">
-                  <motion.div
-                    initial={{ width: 0 }}
-                    animate={{ width: `${confidenceScore}%` }}
-                    className={`h-full ${confidenceScore > 70 ? 'bg-emerald-500' : confidenceScore > 40 ? 'bg-orange-500' : 'bg-red-500'}`}
-                  />
+
+                <div className={`px-2 py-2 rounded-xl border text-center transition-colors ${
+                  behaviorStatus.postureStraight
+                    ? "bg-emerald-50/70 border-emerald-200 text-emerald-700"
+                    : "bg-amber-50 border-amber-200 text-amber-700"
+                }`}>
+                  <User size={13} className="mx-auto mb-1" />
+                  <p className="text-[9px] font-bold leading-tight">Posture</p>
+                  <p className="text-[8px] font-semibold opacity-80">
+                    {behaviorStatus.postureStraight ? "Straight" : "Sit Up"}
+                  </p>
+                </div>
+
+                <div className={`px-2 py-2 rounded-xl border text-center transition-colors ${
+                  behaviorStatus.isSmiling
+                    ? "bg-emerald-50/70 border-emerald-200 text-emerald-700"
+                    : "bg-zinc-50 border-zinc-200 text-zinc-600"
+                }`}>
+                  <Smile size={13} className="mx-auto mb-1" />
+                  <p className="text-[9px] font-bold leading-tight">Expression</p>
+                  <p className="text-[8px] font-semibold opacity-80">
+                    {behaviorStatus.isSmiling ? "Warm Smile" : "Add Smile"}
+                  </p>
                 </div>
               </div>
 
-              <div className="bg-zinc-50 p-3 rounded-xl border border-zinc-100">
-                <p className="text-xs text-zinc-600 font-medium leading-relaxed">{instantFeedback}</p>
+              <div className={`p-3 rounded-xl border transition-colors ${
+                behaviorStatus.eyeContactOk && behaviorStatus.postureStraight
+                  ? "bg-emerald-50/50 border-emerald-100"
+                  : "bg-amber-50/70 border-amber-200"
+              }`}>
+                <p className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 mb-0.5">
+                  Live Coaching
+                </p>
+                <p className={`text-xs font-semibold leading-relaxed ${
+                  behaviorStatus.eyeContactOk && behaviorStatus.postureStraight
+                    ? "text-emerald-800"
+                    : "text-amber-900"
+                }`}>
+                  {instantFeedback || "Keep eye contact with the interviewer & sit straight"}
+                </p>
               </div>
             </div>
           )}
