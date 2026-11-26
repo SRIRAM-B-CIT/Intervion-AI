@@ -10,6 +10,7 @@ import {
 import { motion, AnimatePresence } from 'framer-motion';
 import { TextToSpeech } from '@capacitor-community/text-to-speech';
 import { useAppStore } from '../store/useStore';
+import { useCmsStore, getActiveRoundContext } from '../store/useCmsStore';
 import { useNavigate } from 'react-router-dom';
 import LanguageSelector from '../components/LanguageSelector';
 import { SupportedLanguage, getLanguageOption, isIndianLanguage, GD_VOICES } from '../types/language';
@@ -86,11 +87,20 @@ const getDebateTopic = (company: string, lang: SupportedLanguage): string => {
 };
 
 export default function GroupDiscussion() {
-  const { submitRound } = useAppStore();
+  const { submitRound, currentSession } = useAppStore();
+  const { companies } = useCmsStore();
   const navigate = useNavigate();
 
+  const { company: marathonCompany, role: marathonRole, currentRound } = getActiveRoundContext(companies, currentSession);
+
   // --- NEW DROPDOWN STATE ---
-  const [selectedCompany, setSelectedCompany] = useState<string>("Google");
+  const [selectedCompany, setSelectedCompany] = useState<string>(marathonCompany?.name || "Google");
+
+  useEffect(() => {
+    if (marathonCompany?.name) {
+      setSelectedCompany(marathonCompany.name);
+    }
+  }, [marathonCompany?.name]);
 
   // --- MULTILINGUAL STATE ---
   const [selectedLanguage, setSelectedLanguage] = useState<SupportedLanguage>("en");
@@ -98,7 +108,8 @@ export default function GroupDiscussion() {
   const [isPlayingAudio, setIsPlayingAudio] = useState(false);
   const [sarvamError, setSarvamError] = useState<string | null>(null);
 
-  const debateTopic = getDebateTopic(selectedCompany, selectedLanguage);
+  const roundCustomTopic = selectedLanguage === "en" && currentRound?.config?.topic ? currentRound.config.topic : "";
+  const debateTopic = roundCustomTopic || getDebateTopic(selectedCompany, selectedLanguage);
 
   // GD Sequence States
   const [hasStarted, setHasStarted] = useState(false);
@@ -281,7 +292,7 @@ export default function GroupDiscussion() {
     setSarvamError(null);
     sarvamService.stopAudio();
 
-    const topic = getDebateTopic(selectedCompany, selectedLanguage);
+    const topic = debateTopic;
     const { msg1: msg1Text, msg2: msg2Text } = getOpeningStatements(selectedLanguage, topic);
 
     const msg1 = { role: 'ai1', name: 'Priya', text: msg1Text };
@@ -355,7 +366,7 @@ export default function GroupDiscussion() {
 
   const getPersonaResponse = async (name: string, trait: string, chatHistory: Message[], skipped: boolean = false) => {
     const transcript = chatHistory.map(m => `${m.name}: ${m.text}`).join('\n');
-    const topic = getDebateTopic(selectedCompany, selectedLanguage);
+    const topic = debateTopic;
     const langOpt = getLanguageOption(selectedLanguage);
 
     let systemPrompt = "";
@@ -463,7 +474,7 @@ export default function GroupDiscussion() {
     sarvamService.stopAudio();
     try {
       const fullTranscript = messages.map(m => `${m.name}: ${m.text}`).join('\n\n');
-      const topic = getDebateTopic(selectedCompany, selectedLanguage);
+      const topic = debateTopic;
       const langOpt = getLanguageOption(selectedLanguage);
 
       let judgePrompt = "";
@@ -589,19 +600,28 @@ export default function GroupDiscussion() {
 
               <h3 className="text-3xl font-black text-zinc-900 mb-6 tracking-tight">Set Up Your GD</h3>
 
-              {/* COMPANY SELECTION DROPDOWN */}
-              <div className="mb-4 w-full max-w-md flex flex-col items-center gap-2 bg-zinc-50 p-4 rounded-2xl border border-zinc-100">
-                <label className="text-[10px] font-black uppercase tracking-widest text-zinc-400">Select Target Company</label>
-                <select
-                  value={selectedCompany}
-                  onChange={(e) => setSelectedCompany(e.target.value)}
-                  className="w-full bg-white border-2 border-zinc-200 rounded-xl px-4 py-3 text-sm font-bold text-zinc-700 outline-none focus:border-indigo-500 transition-all cursor-pointer text-center"
-                >
-                  {Object.keys(COMPANY_TOPICS).map(comp => (
-                    <option key={comp} value={comp}>{comp}</option>
-                  ))}
-                </select>
-              </div>
+              {/* COMPANY SELECTION DROPDOWN OR MARATHON CONTEXT */}
+              {marathonCompany ? (
+                <div className="mb-4 w-full max-w-md bg-indigo-50/70 p-4 rounded-2xl border border-indigo-100">
+                  <p className="text-[10px] font-black uppercase tracking-widest text-indigo-600">
+                    {marathonCompany.name} · {marathonRole?.roleName || currentSession?.selectedRoleName || marathonCompany.targetRole}
+                  </p>
+                  <p className="text-xs font-bold text-zinc-700 mt-1">{currentRound?.roundName || "Group Discussion / Case Study"}</p>
+                </div>
+              ) : (
+                <div className="mb-4 w-full max-w-md flex flex-col items-center gap-2 bg-zinc-50 p-4 rounded-2xl border border-zinc-100">
+                  <label className="text-[10px] font-black uppercase tracking-widest text-zinc-400">Select Target Company</label>
+                  <select
+                    value={selectedCompany}
+                    onChange={(e) => setSelectedCompany(e.target.value)}
+                    className="w-full bg-white border-2 border-zinc-200 rounded-xl px-4 py-3 text-sm font-bold text-zinc-700 outline-none focus:border-indigo-500 transition-all cursor-pointer text-center"
+                  >
+                    {Object.keys(COMPANY_TOPICS).map(comp => (
+                      <option key={comp} value={comp}>{comp}</option>
+                    ))}
+                  </select>
+                </div>
+              )}
 
               {/* LANGUAGE SELECTION CARD */}
               <div className="mb-8 w-full max-w-md">

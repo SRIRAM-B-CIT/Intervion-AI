@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
+import { useCmsStore, getActiveRoundContext } from './useCmsStore';
 
 export type UserRole = 'student' | 'admin' | null;
 
@@ -51,6 +52,8 @@ export interface Company {
 export interface TestSession {
   sessionId: string;
   companyId: string;
+  selectedRoleId?: string;
+  selectedRoleName?: string;
   currentRoundIndex: number;
   isRoundSubmitted: boolean;
   isFeedbackViewed: boolean;
@@ -66,6 +69,9 @@ export interface PerformanceRecord {
   userId: string;
   userName: string;
   companyId: string;
+  roleId?: string;
+  roleName?: string;
+  roundType?: string;
   roundIndex: number;
   score: number;
   feedback: string;
@@ -92,7 +98,7 @@ interface AppState {
   resumeAnalysis: ResumeAnalysis | null;
   performanceHistory: PerformanceRecord[];
   selectCompany: (companyId: string) => void;
-  startSession: (companyId: string) => void;
+  startSession: (companyId: string, roleId?: string, roleName?: string) => void;
   updateSession: (updates: Partial<TestSession>) => void;
   addWarning: () => void;
   submitRound: (score: number, feedback: string) => void;
@@ -109,7 +115,10 @@ export const DEFAULT_MOCK_PERFORMANCE_HISTORY: PerformanceRecord[] = [
     sessionId: "mock-sess-1",
     userId: "test-student-4",
     userName: "Elena Rostova",
-    companyId: "1",
+    companyId: "google",
+    roleId: "goo-swe",
+    roleName: "Software Engineer, University Graduate",
+    roundType: "resume",
     roundIndex: 0,
     score: 96,
     feedback: "Exceptional ATS compatibility and strong structural layout. Relevant keywords matched well.",
@@ -120,7 +129,10 @@ export const DEFAULT_MOCK_PERFORMANCE_HISTORY: PerformanceRecord[] = [
     sessionId: "mock-sess-1",
     userId: "test-student-4",
     userName: "Elena Rostova",
-    companyId: "1",
+    companyId: "google",
+    roleId: "goo-swe",
+    roleName: "Software Engineer, University Graduate",
+    roundType: "aptitude",
     roundIndex: 1,
     score: 94,
     feedback: "High quantitative precision and rapid logical deduction. Answered all questions accurately.",
@@ -131,7 +143,10 @@ export const DEFAULT_MOCK_PERFORMANCE_HISTORY: PerformanceRecord[] = [
     sessionId: "mock-sess-1",
     userId: "test-student-4",
     userName: "Elena Rostova",
-    companyId: "1",
+    companyId: "google",
+    roleId: "goo-swe",
+    roleName: "Software Engineer, University Graduate",
+    roundType: "coding",
     roundIndex: 2,
     score: 98,
     feedback: "Optimal O(N) algorithmic efficiency with modular clean code style. Passed all test suites.",
@@ -142,7 +157,10 @@ export const DEFAULT_MOCK_PERFORMANCE_HISTORY: PerformanceRecord[] = [
     sessionId: "mock-sess-1",
     userId: "test-student-4",
     userName: "Elena Rostova",
-    companyId: "1",
+    companyId: "google",
+    roleId: "goo-swe",
+    roleName: "Software Engineer, University Graduate",
+    roundType: "gd",
     roundIndex: 3,
     score: 92,
     feedback: "Constructive collaboration, active listening, and articulated core architectural arguments persuasively.",
@@ -153,7 +171,10 @@ export const DEFAULT_MOCK_PERFORMANCE_HISTORY: PerformanceRecord[] = [
     sessionId: "mock-sess-1",
     userId: "test-student-4",
     userName: "Elena Rostova",
-    companyId: "1",
+    companyId: "google",
+    roleId: "goo-swe",
+    roleName: "Software Engineer, University Graduate",
+    roundType: "hr",
     roundIndex: 4,
     score: 95,
     feedback: "Exemplary behavioral alignment, high posture confidence score, and concise structured answers.",
@@ -164,7 +185,10 @@ export const DEFAULT_MOCK_PERFORMANCE_HISTORY: PerformanceRecord[] = [
     sessionId: "mock-sess-0",
     userId: "test-student-4",
     userName: "Elena Rostova",
-    companyId: "2",
+    companyId: "microsoft",
+    roleId: "ms-swe",
+    roleName: "Software Engineer",
+    roundType: "resume",
     roundIndex: 0,
     score: 88,
     feedback: "Good initial resume structure with strong fundamentals.",
@@ -175,7 +199,10 @@ export const DEFAULT_MOCK_PERFORMANCE_HISTORY: PerformanceRecord[] = [
     sessionId: "mock-sess-0",
     userId: "test-student-4",
     userName: "Elena Rostova",
-    companyId: "2",
+    companyId: "microsoft",
+    roleId: "ms-swe",
+    roleName: "Software Engineer",
+    roundType: "aptitude",
     roundIndex: 1,
     score: 85,
     feedback: "Solid performance on mathematical reasoning and analogies.",
@@ -186,7 +213,10 @@ export const DEFAULT_MOCK_PERFORMANCE_HISTORY: PerformanceRecord[] = [
     sessionId: "mock-sess-0",
     userId: "test-student-4",
     userName: "Elena Rostova",
-    companyId: "2",
+    companyId: "microsoft",
+    roleId: "ms-swe",
+    roleName: "Software Engineer",
+    roundType: "coding",
     roundIndex: 2,
     score: 90,
     feedback: "Clean coding solution passing all test cases.",
@@ -206,19 +236,25 @@ export const useAppStore = create<AppState>()(
       
       selectCompany: (companyId) => set({ selectedCompanyId: companyId }),
       
-      startSession: (companyId) => set({ 
-        currentSession: { 
-          sessionId: crypto.randomUUID(),
-          companyId, 
-          currentRoundIndex: 0,
-          isRoundSubmitted: false,
-          isFeedbackViewed: false,
-          warnings: 0,
-          isTerminated: false,
-          scores: {},
-          roundFeedback: null
-        } 
-      }),
+      startSession: (companyId, roleId, roleName) => {
+        const companies = useCmsStore.getState().companies;
+        const { role } = getActiveRoundContext(companies, { companyId, selectedRoleId: roleId });
+        set({
+          currentSession: {
+            sessionId: crypto.randomUUID(),
+            companyId,
+            selectedRoleId: role?.id || roleId,
+            selectedRoleName: role?.roleName || roleName || companies.find((c) => c.id === companyId)?.targetRole,
+            currentRoundIndex: 0,
+            isRoundSubmitted: false,
+            isFeedbackViewed: false,
+            warnings: 0,
+            isTerminated: false,
+            scores: {},
+            roundFeedback: null
+          }
+        });
+      },
       
       updateSession: (updates) => set((state) => ({
         currentSession: state.currentSession ? { ...state.currentSession, ...updates } : null
@@ -239,6 +275,8 @@ export const useAppStore = create<AppState>()(
       submitRound: (score, feedback) => set((state) => {
         if (!state.currentSession) return state;
         const user = useAuthStore.getState().user;
+        const companies = useCmsStore.getState().companies;
+        const { currentRound, role } = getActiveRoundContext(companies, state.currentSession);
         const sessionId = state.currentSession.sessionId || crypto.randomUUID();
         const recordId = `${sessionId}:${state.currentSession.currentRoundIndex}`;
         const record: PerformanceRecord = {
@@ -247,6 +285,9 @@ export const useAppStore = create<AppState>()(
           userId: user?.id || "local-guest",
           userName: user?.name || "Guest",
           companyId: state.currentSession.companyId,
+          roleId: role?.id || state.currentSession.selectedRoleId,
+          roleName: role?.roleName || state.currentSession.selectedRoleName,
+          roundType: currentRound?.type,
           roundIndex: state.currentSession.currentRoundIndex,
           score: Math.max(0, Math.min(100, Math.round(score))),
           feedback,

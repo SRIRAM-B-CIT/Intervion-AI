@@ -22,7 +22,7 @@ import ReactMarkdown from "react-markdown";
 import { BUGGY_PROJECTS, type BuggyProject } from "../data/buggyProjects";
 import { askDebugAgent, type DevAgentMessage } from "../services/agentDevService";
 import { useAppStore } from "../store/useStore";
-import { useCmsStore } from "../store/useCmsStore";
+import { useCmsStore, getActiveRoundContext } from "../store/useCmsStore";
 import { useNavigate } from "react-router-dom";
 
 export default function AgentDebugChallenge() {
@@ -30,8 +30,7 @@ export default function AgentDebugChallenge() {
   const { companies } = useCmsStore();
   const navigate = useNavigate();
 
-  const selectedCompany = companies.find((c) => c.id === currentSession?.companyId);
-  const currentRound = selectedCompany?.workflow[currentSession?.currentRoundIndex || 0];
+  const { currentRound } = getActiveRoundContext(companies, currentSession);
 
   const [project, setProject] = useState<BuggyProject>(BUGGY_PROJECTS[0]);
   const [files, setFiles] = useState<Record<string, string>>(project.files);

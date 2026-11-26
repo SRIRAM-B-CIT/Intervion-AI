@@ -35,11 +35,16 @@ export default function StudentDashboard() {
   );
   const hasHistory = userHistory.length > 0;
 
-  const getRoundType = (companyId: string, roundIndex: number) =>
-    companies.find((company) => company.id === companyId)?.workflow[roundIndex]?.type;
+  const getRoundType = (record: (typeof userHistory)[number]) => {
+    if (record.roundType) return record.roundType;
+    const company = companies.find((c) => c.id === record.companyId);
+    const roleWorkflow =
+      company?.roles?.find((r) => r.id === record.roleId)?.workflow || company?.workflow;
+    return roleWorkflow?.[record.roundIndex]?.type;
+  };
 
   const averageForTypes = (types: string[]) => {
-    const matching = userHistory.filter((record) => types.includes(getRoundType(record.companyId, record.roundIndex) || ''));
+    const matching = userHistory.filter((record) => types.includes(getRoundType(record) || ''));
     return matching.length
       ? Math.round(matching.reduce((sum, record) => sum + record.score, 0) / matching.length)
       : 0;
@@ -59,12 +64,14 @@ export default function StudentDashboard() {
     userHistory.forEach((record) => grouped.set(record.sessionId, [...(grouped.get(record.sessionId) || []), record]));
     return [...grouped.entries()].map(([sessionId, records]) => {
       const company = companies.find((item) => item.id === records[0].companyId);
+      const roleWorkflow =
+        company?.roles?.find((r) => r.id === records[0].roleId)?.workflow || company?.workflow;
       return {
         sessionId,
         company: company?.name || 'Company',
         score: Math.round(records.reduce((sum, record) => sum + record.score, 0) / records.length),
         completedRounds: new Set(records.map((record) => record.roundIndex)).size,
-        totalRounds: company?.workflow.length || records.length,
+        totalRounds: roleWorkflow?.length || records.length,
         completedAt: records[records.length - 1].completedAt,
       };
     }).sort((a, b) => new Date(a.completedAt).getTime() - new Date(b.completedAt).getTime());

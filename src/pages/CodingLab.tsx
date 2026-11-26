@@ -32,7 +32,7 @@ import {
   type CodeAnalysisContext,
 } from "../services/codingAgentService";
 import CodingAgentPanel from "../components/CodingAgentPanel";
-import { useCmsStore } from "../store/useCmsStore";
+import { useCmsStore, getActiveRoundContext } from "../store/useCmsStore";
 import { useAppStore } from "../store/useStore";
 
 const LANGUAGES = {
@@ -81,8 +81,7 @@ export default function CodingLab() {
   const { currentSession, addWarning, submitRound } = useAppStore();
   const { companies } = useCmsStore();
   const navigate = useNavigate();
-  const selectedCompany = companies.find((company) => company.id === currentSession?.companyId);
-  const currentRound = selectedCompany?.workflow[currentSession?.currentRoundIndex || 0];
+  const { currentRound } = getActiveRoundContext(companies, currentSession);
 
   const [problems, setProblems] = useState<CodingProblem[]>([]);
   const [currentIdx, setCurrentIdx] = useState(0);

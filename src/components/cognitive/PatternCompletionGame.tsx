@@ -18,7 +18,7 @@ import {
 } from "../../data/patternBank";
 import PatternRenderer from "./PatternRenderer";
 import { useAppStore } from "../../store/useStore";
-import { useCmsStore } from "../../store/useCmsStore";
+import { useCmsStore, getActiveRoundContext } from "../../store/useCmsStore";
 import { useNavigate } from "react-router-dom";
 
 interface PatternCompletionGameProps {
@@ -38,8 +38,7 @@ export default function PatternCompletionGame({
   const { companies } = useCmsStore();
   const navigate = useNavigate();
 
-  const selectedCompany = companies.find((c) => c.id === currentSession?.companyId);
-  const currentRound = selectedCompany?.workflow[currentSession?.currentRoundIndex || 0];
+  const { currentRound } = getActiveRoundContext(companies, currentSession);
   const targetCount = currentRound?.config?.patternCount || 8;
 
   const [stage, setStage] = useState<GameStage>("intro");

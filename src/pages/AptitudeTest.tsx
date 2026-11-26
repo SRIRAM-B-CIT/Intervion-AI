@@ -6,7 +6,7 @@ import {
   AlertCircle, Loader2, Timer, Target, Info, XCircle, Trophy, Grid3x3,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { useCmsStore, AptitudeQuestion } from '../store/useCmsStore';
+import { useCmsStore, getActiveRoundContext, AptitudeQuestion } from '../store/useCmsStore';
 import { useAppStore } from '../store/useStore';
 import { useNavigate, Link } from 'react-router-dom';
 
@@ -81,8 +81,10 @@ async function generateAptitudeQuestions(params: {
   topics: string[];
   questionCount: number;
   companyName?: string;
+  roleName?: string;
+  roundName?: string;
 }): Promise<AptitudeQuestion[]> {
-  const { topics, questionCount, companyName } = params;
+  const { topics, questionCount, companyName, roleName, roundName } = params;
 
   const topicChoices = Array.isArray(topics) && topics.length > 0 ? topics : ["General"];
   const topicHint = topicChoices.join(", ");
@@ -90,7 +92,7 @@ async function generateAptitudeQuestions(params: {
   const systemPrompt =
     "You are an expert aptitude test creator. Generate ONLY valid JSON.";
 
-  const userPrompt = `Generate ${questionCount} aptitude multiple-choice questions.
+  const userPrompt = `Generate ${questionCount} aptitude/technical MCQ questions tailored for${companyName ? ` ${companyName}` : ' a fresher assessment'}${roleName ? ` (${roleName})` : ''}${roundName ? ` — Stage: ${roundName}` : ''}.
 
 Rules:
 - Topics to cover (guidance): ${topicHint}
@@ -154,22 +156,18 @@ export default function AptitudeTest() {
   const [isFinished, setIsFinished] = useState(false);
   const [finalScore, setFinalScore] = useState({ score: 0, correct: 0 });
 
-  const selectedCompany = companies.find(c => c.id === currentSession?.companyId);
-  const targetCutoff = selectedCompany?.workflow?.[currentSession?.currentRoundIndex || 0]?.cutoff || 70;
+  const { company: selectedCompany, role: activeRole, currentRound } = getActiveRoundContext(companies, currentSession);
+  const targetCutoff = currentRound?.cutoff || 70;
 
   useEffect(() => {
     if (questions.length > 0) return;
 
     let targetCount = 10;
     let targetDuration = 15;
-    const company = companies.find(c => c.id === currentSession?.companyId);
 
-    if (currentSession && company && company.workflow) {
-      const round = company.workflow[currentSession.currentRoundIndex || 0];
-      if (round && round.type === 'aptitude') {
-        targetCount = round.config?.questionCount || 10;
-        targetDuration = round.duration || 15;
-      }
+    if (currentSession && currentRound && currentRound.type === 'aptitude') {
+      targetCount = currentRound.config?.questionCount || 10;
+      targetDuration = currentRound.duration || 15;
     }
 
     const loadQuestions = async (): Promise<void> => {
@@ -178,24 +176,17 @@ export default function AptitudeTest() {
 
         let topics: string[] = [];
 
-        if (currentSession && company && company.workflow) {
-          const round = company.workflow[currentSession.currentRoundIndex || 0];
-
-          if (round && round.type === "aptitude") {
-            topics = round.config?.topics || [];
-          }
+        if (currentSession && currentRound && currentRound.type === "aptitude") {
+          topics = currentRound.config?.topics || currentRound.evaluationAreas || [];
         }
-
-        console.log("Generating AI Questions...");
-        console.log("Topics:", topics);
 
         const generated = await generateAptitudeQuestions({
           topics,
           questionCount: targetCount,
-          companyName: company?.name,
+          companyName: selectedCompany?.name,
+          roleName: activeRole?.roleName || currentSession?.selectedRoleName,
+          roundName: currentRound?.roundName,
         });
-
-        console.log("Generated:", generated);
 
         setQuestions(generated);
         setTimeLeft(targetDuration * 60);
@@ -216,7 +207,7 @@ export default function AptitudeTest() {
     };
 
     loadQuestions();
-  }, [currentSession?.companyId, currentSession?.currentRoundIndex, companies, globalAptitudeBank, questions.length]);
+  }, [currentSession?.companyId, currentSession?.selectedRoleId, currentSession?.currentRoundIndex, companies, globalAptitudeBank, questions.length]);
 
   // Timer Logic
   useEffect(() => {

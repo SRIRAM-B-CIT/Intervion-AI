@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 import { motion } from "framer-motion";
 import { useAuthStore, useAppStore } from "../store/useStore";
+import { useCmsStore, getActiveRoundContext } from "../store/useCmsStore";
 import { generateRoundFeedback, generateHRResponse } from "../services/geminiService";
 import { faceLandmarkerService } from "../services/faceLandmarkerService";
 import { TextToSpeech } from '@capacitor-community/text-to-speech';
@@ -41,7 +42,12 @@ const JOB_ROLES = [
 
 export default function HRInterview() {
   const { user } = useAuthStore();
-  const { hrGender, hrTone, submitRound } = useAppStore();
+  const { hrGender, hrTone, submitRound, currentSession } = useAppStore();
+  const { companies } = useCmsStore();
+  const { company: marathonCompany, role: marathonRole, currentRound } = getActiveRoundContext(companies, currentSession);
+  const effectiveMarathonRole = marathonRole?.roleName || currentSession?.selectedRoleName || marathonCompany?.targetRole;
+  const roundFocusAreas = currentRound?.evaluationAreas?.join(", ") || "";
+  const interviewMode = currentRound?.config?.interviewMode || "hr";
 
   const [hasStarted, setHasStarted] = useState(false);
   const [isFinished, setIsFinished] = useState(false);
@@ -54,7 +60,13 @@ export default function HRInterview() {
   const [isThinking, setIsThinking] = useState(false);
 
   // --- NEW: Role Selection State ---
-  const [selectedRole, setSelectedRole] = useState(JOB_ROLES[0]);
+  const [selectedRole, setSelectedRole] = useState(effectiveMarathonRole || JOB_ROLES[0]);
+
+  useEffect(() => {
+    if (effectiveMarathonRole) {
+      setSelectedRole(effectiveMarathonRole);
+    }
+  }, [effectiveMarathonRole]);
 
   // --- Multilingual State ---
   const [selectedLanguage, setSelectedLanguage] = useState<SupportedLanguage>("en");
@@ -128,6 +140,15 @@ export default function HRInterview() {
         return `നമസ്കാരം ${candidateName}! ഞാൻ ഇന്ന് നിങ്ങളുടെ AI HR മാനേജരാണ്. നിങ്ങൾ ${role} തസ്തികയിലേക്ക് ഇൻ്റർവ്യൂവിൽ പങ്കെടുക്കുകയാണെന്ന് കാണുന്നു. ഒരു ലഘുവായ ആമുഖത്തോടെ നമുക്ക് ആരംഭിക്കാം—നിങ്ങളുടെ പശ്ചാത്തലത്തെക്കുറിച്ചും ഈ റോളിൽ നിങ്ങൾക്ക് താൽപ്പര്യമുള്ളത് എന്തുകൊണ്ടാണെന്നും പറയാമോ?`;
       case "en":
       default:
+        if (marathonCompany && currentRound) {
+          if (interviewMode === "technical") {
+            return `Hello ${candidateName}! Welcome to the ${currentRound.roundName || "Technical Interview"} stage for the ${role} role at ${marathonCompany.name}. Today we'll focus on ${roundFocusAreas || "core technical skills and projects"}. Let's begin—can you briefly walk me through your strongest technical project and the architecture decisions behind it?`;
+          }
+          if (interviewMode === "communication") {
+            return `Hello ${candidateName}! Welcome to the ${currentRound.roundName || "Communication Screening"} for ${marathonCompany.name} (${role}). Speak naturally and clearly—to get started, please introduce yourself and tell me about a recent technical concept you explained to a teammate.`;
+          }
+          return `Hello ${candidateName}! Welcome to the ${currentRound.roundName || "Interview"} for the ${role} role at ${marathonCompany.name}. We'll explore ${roundFocusAreas || "your background, ownership, and role fit"}. To start, could you tell me about yourself and why ${marathonCompany.name} excites you?`;
+        }
         return `Hello ${candidateName}! I'm your AI HR Manager today. I see you're interviewing for the ${role} position. Let's start with a brief introduction—can you walk me through your background and why you are interested in this specific role?`;
     }
   };
@@ -369,14 +390,19 @@ export default function HRInterview() {
       const langOpt = getLanguageOption(selectedLanguage);
       let systemPrompt = "";
 
+      const companyContext = marathonCompany
+        ? `You are conducting the "${currentRound?.roundName || "Interview"}" (${interviewMode.toUpperCase()} round) at ${marathonCompany.name} for the fresher role "${selectedRole}". Focus evaluation areas: ${roundFocusAreas || "Role fit, problem solving, communication"}.`
+        : `You are a Senior HR Interviewer. You are interviewing ${user?.name || "a candidate"} for the role of ${selectedRole}.`;
+
       if (selectedLanguage === "en") {
-        // EXACT EXISTING ENGLISH SYSTEM PROMPT
-        systemPrompt = `You are a Senior HR Interviewer. You are interviewing ${user?.name || "a candidate"} for the role of ${selectedRole}. 
+        systemPrompt = `${companyContext}
+        Candidate Name: ${user?.name || "Candidate"}.
         Your tone should be ${hrTone || "professional"}. 
-        Keep your responses extremely conversational, brief (1-3 sentences max), and ask ONE relevant follow-up question based on what the candidate just said and how it relates to the ${selectedRole} position. Do not output markdown.`;
+        Keep your responses extremely conversational, brief (1-3 sentences max), and ask ONE relevant follow-up question tailored to this specific company round (${currentRound?.roundName || "HR"}) and ${selectedRole} position. Do not output markdown.`;
       } else {
         // MULTILINGUAL PROMPT FOR HINDI / TAMIL / TELUGU / MALAYALAM
-        systemPrompt = `You are a Senior HR Interviewer interviewing ${user?.name || "a candidate"} for the position of ${selectedRole}.
+        systemPrompt = `${companyContext}
+        Candidate Name: ${user?.name || "Candidate"}.
         Your tone should be ${hrTone || "professional"}.
         LANGUAGE REQUIREMENT: Respond STRICTLY in ${langOpt.label} (${langOpt.nativeName}) script.
         Common technical terms, frameworks, tools, company names, and programming keywords (such as React, TypeScript, Python, API, Git, Cloud, AWS, Database, Frontend) should remain in English where natural in professional Indian tech interviews.
@@ -520,24 +546,45 @@ export default function HRInterview() {
         <div className="w-24 h-24 bg-emerald-50 rounded-full flex items-center justify-center mb-6">
           <Briefcase className="w-12 h-12 text-emerald-600" />
         </div>
-        <h2 className="text-3xl font-bold text-zinc-900 mb-2">Setup Your Interview</h2>
+        <h2 className="text-3xl font-bold text-zinc-900 mb-2">
+          {marathonCompany && currentRound ? `${marathonCompany.name}: ${currentRound.roundName || "Interview"}` : "Setup Your Interview"}
+        </h2>
         <p className="text-zinc-500 max-w-md mb-8">
-          Select the role you are applying for. The HR AI will tailor its questions to match this position.
+          {marathonCompany
+            ? `Tailored ${interviewMode} evaluation for the ${selectedRole} role.`
+            : "Select the role you are applying for. The HR AI will tailor its questions to match this position."}
         </p>
 
-        {/* Role Selection Dropdown */}
-        <div className="mb-6 w-full max-w-xs flex flex-col items-center gap-2 bg-zinc-50 p-4 rounded-2xl border border-zinc-100">
-          <label className="text-[10px] font-black uppercase tracking-widest text-zinc-400">Target Role</label>
-          <select
-            value={selectedRole}
-            onChange={(e) => setSelectedRole(e.target.value)}
-            className="w-full bg-white border-2 border-zinc-200 rounded-xl px-4 py-3 text-sm font-bold text-zinc-700 outline-none focus:border-emerald-500 transition-all cursor-pointer text-center"
-          >
-            {JOB_ROLES.map(role => (
-              <option key={role} value={role}>{role}</option>
-            ))}
-          </select>
-        </div>
+        {/* Role Selection Dropdown or Locked Marathon Context */}
+        {marathonCompany ? (
+          <div className="mb-6 w-full max-w-md bg-zinc-50 p-4 rounded-2xl border border-zinc-100 space-y-2">
+            <span className="text-[10px] font-black uppercase tracking-widest text-emerald-600">
+              {marathonCompany.name} · {selectedRole}
+            </span>
+            {currentRound?.evaluationAreas && currentRound.evaluationAreas.length > 0 && (
+              <div className="flex flex-wrap justify-center gap-1.5 pt-1">
+                {currentRound.evaluationAreas.map((area) => (
+                  <span key={area} className="text-[11px] font-semibold px-2.5 py-0.5 rounded-lg bg-white border border-zinc-200 text-zinc-600">
+                    {area}
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
+        ) : (
+          <div className="mb-6 w-full max-w-xs flex flex-col items-center gap-2 bg-zinc-50 p-4 rounded-2xl border border-zinc-100">
+            <label className="text-[10px] font-black uppercase tracking-widest text-zinc-400">Target Role</label>
+            <select
+              value={selectedRole}
+              onChange={(e) => setSelectedRole(e.target.value)}
+              className="w-full bg-white border-2 border-zinc-200 rounded-xl px-4 py-3 text-sm font-bold text-zinc-700 outline-none focus:border-emerald-500 transition-all cursor-pointer text-center"
+            >
+              {JOB_ROLES.map(role => (
+                <option key={role} value={role}>{role}</option>
+              ))}
+            </select>
+          </div>
+        )}
 
         {/* Language Selection Dropdown */}
         <div className="mb-10 w-full max-w-xs">
