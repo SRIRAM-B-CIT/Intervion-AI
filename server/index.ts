@@ -587,8 +587,9 @@ app.post("/api/sarvam/tts", async (req, res) => {
       return res.status(400).json({ error: "Text is required for TTS." });
     }
 
+    const normalizedLang = language_code === "en" ? "en-IN" : language_code;
     const validLangs = ["hi-IN", "ta-IN", "te-IN", "ml-IN", "en-IN", "bn-IN", "gu-IN", "kn-IN", "mr-IN", "od-IN", "pa-IN"];
-    const targetLang = validLangs.includes(language_code) ? language_code : "hi-IN";
+    const targetLang = validLangs.includes(normalizedLang) ? normalizedLang : "hi-IN";
 
     let chosenSpeaker = speaker;
     if (!chosenSpeaker) {
@@ -602,7 +603,7 @@ app.post("/api/sarvam/tts", async (req, res) => {
     }
 
     const cleanText = text.trim().slice(0, 2500);
-    const modelsToTry = ["bulbul:v4-flash", "bulbul:v3"];
+    const modelsToTry = chosenSpeaker ? ["bulbul:v3", "bulbul:v4-flash"] : ["bulbul:v4-flash", "bulbul:v3"];
     let lastError: any = null;
 
     for (const model of modelsToTry) {

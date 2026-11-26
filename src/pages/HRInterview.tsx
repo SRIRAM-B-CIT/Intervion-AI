@@ -14,6 +14,7 @@ import { TextToSpeech } from '@capacitor-community/text-to-speech';
 import LanguageSelector from "../components/LanguageSelector";
 import { SupportedLanguage, getLanguageOption, isIndianLanguage } from "../types/language";
 import { sarvamService } from "../services/sarvamService";
+import { speakText, stopAllSpeech } from "../services/ttsService";
 import { audioRecordingService } from "../services/audioRecordingService";
 
 // ==========================================
@@ -100,80 +101,18 @@ export default function HRInterview() {
     }
   }, []);
 
-  const speak = async (text: string) => {
-    try {
-      await TextToSpeech.stop();
-      const { voices } = await TextToSpeech.getSupportedVoices();
-      let voiceIdx = -1;
-
-      if (hrGender === "female") {
-        const femaleVoice = voices.findIndex(v => v.name.toLowerCase().includes('female') || v.name.toLowerCase().includes('zira') || v.name.toLowerCase().includes('samantha'));
-        if (femaleVoice !== -1) voiceIdx = femaleVoice;
-      } else {
-        const maleVoice = voices.findIndex(v => v.name.toLowerCase().includes('male') || v.name.toLowerCase().includes('david') || v.name.toLowerCase().includes('alex'));
-        if (maleVoice !== -1) voiceIdx = maleVoice;
-      }
-
-      const opts: any = {
-        text,
-        lang: 'en-US',
-        pitch: hrGender === "female" ? 1.1 : 0.8,
-        rate: 1.0
-      };
-      if (voiceIdx !== -1) opts.voice = voiceIdx;
-
-      await TextToSpeech.speak(opts);
-    } catch (e) {
-      console.warn("TTS failed, falling back to Web API", e);
-      if ("speechSynthesis" in window && window.speechSynthesis) {
-        window.speechSynthesis.cancel();
-        setTimeout(() => {
-          const utterance = new SpeechSynthesisUtterance(text);
-          const voices = window.speechSynthesis.getVoices();
-
-          if (hrGender === "female") {
-            utterance.voice = voices.find(v => v.name.includes('Female') || v.name.includes('Zira') || v.name.includes('Samantha') || v.name.includes('Google US English Female')) || voices[0];
-            utterance.pitch = 1.1;
-          } else {
-            utterance.voice = voices.find(v => v.name.includes('Male') || v.name.includes('David') || v.name.includes('Alex') || v.name.includes('Google US English Male')) || voices[1];
-            utterance.pitch = 0.8;
-          }
-          utterance.rate = 1.0;
-          window.speechSynthesis.speak(utterance);
-        }, 100);
-      }
-    }
-  };
-
-  // MULTILINGUAL VOICE ENGINE (Branches between English & Sarvam AI)
+  // UNIFIED VOICE ENGINE (Sarvam AI TTS primary on web, with Web Speech & Capacitor fallbacks)
   const speakInterviewer = async (text: string, cacheKey?: string) => {
     setSarvamError(null);
-    sarvamService.stopAudio();
-
-    if (selectedLanguage === "en") {
-      // 100% UNCHANGED ENGLISH VOICE PATH
-      await speak(text);
-      return;
-    }
-
-    // MULTILINGUAL (HINDI / TAMIL / TELUGU / MALAYALAM) VIA SARVAM TTS
-    try {
-      setIsPlayingAudio(true);
-      await sarvamService.speak(text, selectedLanguage, {
-        gender: hrGender === "female" ? "female" : "male",
-        cacheKey,
-        onStart: () => setIsPlayingAudio(true),
-        onEnd: () => setIsPlayingAudio(false),
-        onError: (err) => {
-          console.warn("Sarvam TTS error:", err);
-          setIsPlayingAudio(false);
-          setSarvamError("Sarvam TTS playback unavailable. Continuing with text interaction.");
-        },
-      });
-    } catch (err) {
-      console.warn("Failed to invoke Sarvam TTS:", err);
-      setIsPlayingAudio(false);
-    }
+    await speakText(text, {
+      language: selectedLanguage,
+      gender: hrGender === "female" ? "female" : "male",
+      pitch: hrGender === "female" ? 1.1 : 0.85,
+      rate: 1.0,
+      cacheKey,
+      onStart: () => setIsPlayingAudio(true),
+      onEnd: () => setIsPlayingAudio(false),
+    });
   };
 
   const getInitialGreeting = (lang: SupportedLanguage, name: string, role: string) => {
@@ -730,11 +669,11 @@ export default function HRInterview() {
                   <div className={`flex flex-col ${t.role === "interviewer" ? "items-start" : "items-end"} max-w-[80%]`}>
                     <div className={`p-4 rounded-2xl text-sm leading-relaxed shadow-sm border ${t.role === "interviewer" ? "bg-white text-zinc-900 border-zinc-100 rounded-tl-none" : "bg-emerald-50 text-emerald-900 border-emerald-100 rounded-tr-none"}`}>
                       {t.text}
-                      {t.role === "interviewer" && isIndianLanguage(selectedLanguage) && (
+                      {t.role === "interviewer" && (
                         <div className="mt-2.5 pt-2 border-t border-zinc-100 flex items-center gap-2">
                           <button
                             type="button"
-                            onClick={() => speakInterviewer(t.text, `hr-${i}`)}
+                            onClick={() => speakInterviewer(t.text, `hr-${i}-${selectedLanguage}`)}
                             className="text-xs text-emerald-600 hover:text-emerald-700 font-semibold flex items-center gap-1 bg-emerald-50 hover:bg-emerald-100 px-2.5 py-1 rounded-lg transition-colors cursor-pointer"
                           >
                             <Volume2 className="w-3.5 h-3.5" />
@@ -744,7 +683,7 @@ export default function HRInterview() {
                             <button
                               type="button"
                               onClick={() => {
-                                sarvamService.stopAudio();
+                                void stopAllSpeech();
                                 setIsPlayingAudio(false);
                               }}
                               className="text-xs text-zinc-500 hover:text-zinc-700 flex items-center gap-1 bg-zinc-100 hover:bg-zinc-200 px-2 py-1 rounded-lg transition-colors cursor-pointer"

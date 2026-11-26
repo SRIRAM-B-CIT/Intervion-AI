@@ -14,6 +14,7 @@ import { useNavigate } from 'react-router-dom';
 import LanguageSelector from '../components/LanguageSelector';
 import { SupportedLanguage, getLanguageOption, isIndianLanguage, GD_VOICES } from '../types/language';
 import { sarvamService } from '../services/sarvamService';
+import { speakText, stopAllSpeech } from '../services/ttsService';
 import { audioRecordingService } from '../services/audioRecordingService';
 
 // ==========================================
@@ -155,91 +156,25 @@ export default function GroupDiscussion() {
     }
   }, []);
 
-  // ENGLISH TTS ENGINE - 100% UNCHANGED
-  const speak = async (text: string, persona: 'Priya' | 'Rahul', onEnd?: () => void) => {
-    try {
-      const { voices } = await TextToSpeech.getSupportedVoices();
-      let voiceIdx = -1;
-
-      if (persona === 'Priya') {
-        const femaleVoice = voices.findIndex(v => v.name.toLowerCase().includes('female') || v.name.toLowerCase().includes('zira') || v.name.toLowerCase().includes('samantha'));
-        if (femaleVoice !== -1) voiceIdx = femaleVoice;
-      } else {
-        const maleVoice = voices.findIndex(v => v.name.toLowerCase().includes('male') || v.name.toLowerCase().includes('david') || v.name.toLowerCase().includes('alex'));
-        if (maleVoice !== -1) voiceIdx = maleVoice;
-      }
-
-      const opts: any = {
-        text,
-        lang: 'en-US',
-        pitch: persona === 'Priya' ? 1.2 : 0.8,
-        rate: persona === 'Priya' ? 1.0 : 0.95
-      };
-
-      if (voiceIdx !== -1) opts.voice = voiceIdx;
-
-      await TextToSpeech.speak(opts);
-      if (onEnd) onEnd();
-    } catch (e) {
-      console.warn("TTS Failed, falling back to Web API", e);
-      // Fallback
-      if ('speechSynthesis' in window && window.speechSynthesis) {
-        const utterance = new SpeechSynthesisUtterance(text);
-        const voices = window.speechSynthesis.getVoices();
-        if (persona === 'Priya') {
-          utterance.voice = voices.find(v => v.name.includes('Female')) || voices[0];
-          utterance.pitch = 1.2;
-        } else {
-          utterance.voice = voices.find(v => v.name.includes('Male')) || voices[1];
-          utterance.pitch = 0.8;
-        }
-        if (onEnd) {
-          utterance.onend = onEnd;
-          utterance.onerror = onEnd;
-        }
-        window.speechSynthesis.speak(utterance);
-      } else {
-        if (onEnd) onEnd();
-      }
-    }
-  };
-
-  // MULTILINGUAL HYBRID GD VOICE ENGINE (Branches between English & Sarvam AI)
+  // UNIFIED HYBRID GD VOICE ENGINE (Sarvam AI TTS primary on web, with Web Speech & Capacitor fallbacks)
   const speakGD = async (text: string, persona: 'Priya' | 'Rahul', onEnd?: () => void, cacheKey?: string) => {
     setSarvamError(null);
-    sarvamService.stopAudio();
+    const configuredVoice = GD_VOICES[selectedLanguage]?.[persona === 'Priya' ? 'priya' : 'rahul'];
+    const speaker = configuredVoice === 'female' ? 'priya' : configuredVoice === 'male' ? 'aditya' : configuredVoice;
 
-    if (selectedLanguage === "en") {
-      // 100% UNCHANGED ENGLISH VOICE PATH
-      await speak(text, persona, onEnd);
-      return;
-    }
-
-    // MULTILINGUAL VIA SARVAM TTS (Hindi, Tamil, Telugu, Malayalam)
-    try {
-      setIsPlayingAudio(true);
-      const speaker = GD_VOICES[selectedLanguage]?.[persona === 'Priya' ? 'priya' : 'rahul'];
-      await sarvamService.speak(text, selectedLanguage, {
-        speaker,
-        gender: persona === 'Priya' ? 'female' : 'male',
-        cacheKey,
-        onStart: () => setIsPlayingAudio(true),
-        onEnd: () => {
-          setIsPlayingAudio(false);
-          if (onEnd) onEnd();
-        },
-        onError: (err) => {
-          console.warn("Sarvam GD TTS playback error:", err);
-          setIsPlayingAudio(false);
-          setSarvamError("Sarvam TTS playback unavailable. Continuing with text interaction.");
-          if (onEnd) onEnd();
-        }
-      });
-    } catch (err) {
-      console.warn("Failed to invoke Sarvam GD TTS:", err);
-      setIsPlayingAudio(false);
-      if (onEnd) onEnd();
-    }
+    await speakText(text, {
+      language: selectedLanguage,
+      speaker,
+      gender: persona === 'Priya' ? 'female' : 'male',
+      pitch: persona === 'Priya' ? 1.15 : 0.85,
+      rate: persona === 'Priya' ? 1.0 : 0.95,
+      cacheKey,
+      onStart: () => setIsPlayingAudio(true),
+      onEnd: () => {
+        setIsPlayingAudio(false);
+        if (onEnd) onEnd();
+      },
+    });
   };
 
   useEffect(() => {
@@ -752,12 +687,12 @@ export default function GroupDiscussion() {
                         }`}>
                         {msg.text}
 
-                        {/* Multilingual Voice Controls for AI participants */}
-                        {msg.role !== 'user' && isIndianLanguage(selectedLanguage) && (
+                        {/* Voice Controls for AI participants */}
+                        {msg.role !== 'user' && (
                           <div className="mt-2.5 pt-2 border-t border-zinc-200/50 flex items-center gap-2">
                             <button
                               type="button"
-                              onClick={() => speakGD(msg.text, msg.role === 'ai1' ? 'Priya' : 'Rahul')}
+                              onClick={() => speakGD(msg.text, msg.role === 'ai1' ? 'Priya' : 'Rahul', undefined, `gd-msg-${i}-${selectedLanguage}`)}
                               className="text-xs text-indigo-600 hover:text-indigo-800 font-semibold flex items-center gap-1 bg-white hover:bg-zinc-50 border border-zinc-200 px-2.5 py-1 rounded-lg transition-colors cursor-pointer"
                             >
                               <Volume2 className="w-3.5 h-3.5" />
@@ -767,7 +702,7 @@ export default function GroupDiscussion() {
                               <button
                                 type="button"
                                 onClick={() => {
-                                  sarvamService.stopAudio();
+                                  void stopAllSpeech();
                                   setIsPlayingAudio(false);
                                 }}
                                 className="text-xs text-zinc-500 hover:text-zinc-700 flex items-center gap-1 bg-zinc-100 hover:bg-zinc-200 px-2 py-1 rounded-lg transition-colors cursor-pointer"

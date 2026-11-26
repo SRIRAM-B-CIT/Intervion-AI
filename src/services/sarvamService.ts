@@ -112,7 +112,6 @@ class SarvamService {
     this.stopAudio();
 
     try {
-      options?.onStart?.();
       let audioBase64: string;
 
       if (options?.cacheKey && this.lastAudioPerKey.has(options.cacheKey)) {
@@ -146,6 +145,7 @@ class SarvamService {
         options?.onEnd?.();
       };
 
+      options?.onStart?.();
       await audio.play();
       return audio;
     } catch (err) {
