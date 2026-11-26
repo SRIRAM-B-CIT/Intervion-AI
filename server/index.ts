@@ -313,8 +313,8 @@ function makeMoveZeroesProblem(): Problem {
 }
 
 async function executeCode(code: string, language: LanguageKey, stdin: string) {
-  const clientId = process.env.JDOODLE_CLIENT_ID;
-  const clientSecret = process.env.JDOODLE_CLIENT_SECRET;
+  const clientId = (process.env.JDOODLE_CLIENT_ID || process.env.VITE_JDOODLE_CLIENT_ID || "").trim();
+  const clientSecret = (process.env.JDOODLE_CLIENT_SECRET || process.env.VITE_JDOODLE_CLIENT_SECRET || "").trim();
   if (!clientId || !clientSecret) {
     throw new Error("JDoodle credentials are missing on the server. Set JDOODLE_CLIENT_ID and JDOODLE_CLIENT_SECRET.");
   }
@@ -348,20 +348,23 @@ async function executeCode(code: string, language: LanguageKey, stdin: string) {
   if (!response.ok || data.statusCode !== 200) {
     throw new Error(data.error || data.output || `JDoodle execution failed (${response.status})`);
   }
+  const executionSucceeded =
+    data.isExecutionSuccess !== false &&
+    data.isCompiled !== false &&
+    (data.compilationStatus == null || Number(data.compilationStatus) === 0);
+  const errorType =
+    data.isCompiled === false || (data.compilationStatus != null && Number(data.compilationStatus) !== 0)
+      ? "Compilation Error"
+      : data.isExecutionSuccess === false
+        ? "Runtime Error"
+        : null;
   return {
     output: data.output ?? "",
     memory: data.memory ?? "-",
     cpuTime: data.cpuTime ?? "-",
-    executionSucceeded:
-      data.isExecutionSuccess !== false &&
-      data.isCompiled !== false &&
-      (data.compilationStatus == null || Number(data.compilationStatus) === 0),
-    errorType:
-      data.isCompiled === false || (data.compilationStatus != null && Number(data.compilationStatus) !== 0)
-        ? "Compilation Error"
-        : data.isExecutionSuccess === false
-          ? "Runtime Error"
-          : null,
+    executionSucceeded,
+    errorType,
+    message: errorType ? data.output || data.error || errorType : undefined,
   };
 }
 
