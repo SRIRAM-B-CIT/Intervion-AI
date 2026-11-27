@@ -1,6 +1,6 @@
 # Intervion AI
 
-**Intervion AI** is an AI-powered, company-specific placement preparation and mock interview platform designed to simulate real-world fresher and campus hiring pipelines from start to finish. Built with React, TypeScript, Express, MediaPipe, Sarvam AI, Groq/Gemini LLMs, and Capacitor (Android), it combines recruiter-accurate multi-round workflows with adaptive interviewing, real-time facial & body-language coaching, multi-agent technical/cognitive assessments, and multilingual voice interaction.
+**Intervion AI** is an AI-powered, company-specific placement preparation and mock interview platform designed to simulate real-world fresher and campus hiring pipelines from start to finish. Built with React, TypeScript, Express, MediaPipe, Sarvam AI, Groq/Gemini LLMs, and Capacitor (Android), it combines recruiter-accurate multi-round workflows with adaptive interviewing, real-time facial & body-language coaching, multi-file agentic development & debugging labs, and multilingual voice interaction.
 
 ---
 
@@ -8,9 +8,11 @@
 
 - [What Intervion AI Does](#what-intervion-ai-does)
 - [Collected Company & Question Bank Datasets](#collected-company--question-bank-datasets)
+- [Agent Dev Build & Agent Debug Rounds](#agent-dev-build--agent-debug-rounds)
 - [How Dynamic & Adaptive Interviewing Works](#how-dynamic--adaptive-interviewing-works)
 - [Round-by-Round Features](#round-by-round-features)
 - [Multilingual Voice Pipeline](#multilingual-voice-pipeline)
+- [Project Structure](#project-structure)
 - [Tech Stack](#tech-stack)
 - [Getting Started](#getting-started)
 
@@ -18,31 +20,30 @@
 
 ## What Intervion AI Does
 
-Most interview prep tools give static flashcards or generic chatbots. **Intervion AI** models the full end-to-end hiring marathon of major recruiters—adapting the **exact sequence of rounds**, **role tracks**, **evaluation areas**, and **historical interview questions** to the company and role you select:
+Most interview prep tools offer static flashcards or generic chatbots. **Intervion AI** models the complete hiring funnel of major campus and fresher recruiters—adapting the **exact sequence of rounds**, **role tracks**, **evaluation areas**, and **historical interview questions (PYQs)** to the company and role you select:
 
-1. **Choose a Company & Role Track** inside the **Interview Marathon** (`MockMarathon`).
-2. **Complete Each Round in Sequence**, with every module pre-configured from that company's selection dataset and question bank.
-3. **Receive Dynamic Coaching & Performance Scoring** driven by your actual answers, coding test passes, cognitive accuracy, and webcam body language.
-4. **Review Round Feedback & Advance Manually** — after completing each round (including AI-concluded interviews), you inspect your detailed round review before clicking **Next Round** to proceed.
+1. **Marathon Mode (`/mock-marathon`)**: Pick any of **24 companies** and **97 role tracks**, then progress sequentially through that recruiter's real selection rounds.
+2. **Standalone Practice Mode**: Jump directly into any module (Aptitude, Coding Lab, Agent Dev Build, Agent Debug, Memory Grid, Pattern Logic, Group Discussion, or HR Interview) from the sidebar and choose your challenge.
+3. **Dynamic Coaching & Weighted Scoring**: Evaluations combine automated test pass rates, adaptive answer scoring, and webcam presence telemetry.
+4. **Manual Review Gate**: After every completed round, inspect detailed **"What You Did"** and **"What Is Expected"** feedback before clicking **Proceed to Next Round**.
 
 ---
 
 ## Collected Company & Question Bank Datasets
 
-Intervion AI stores and structures two curated datasets inside `assets/` and compiles them into typed application modules:
+Intervion AI stores two curated datasets inside `assets/` and compiles them into typed TypeScript modules:
 
 ### 1. Company Selection & Role Pipeline Dataset
-- **Source**: `assets/Intervion_Company_Fresher_Selection_Dataset_2026_FIXED.xlsx` (`src/data/companySelectionData.ts`)
+- **Source**: `assets/Intervion_Company_Fresher_Selection_Dataset_2026_FIXED.xlsx` → `src/data/companySelectionData.ts`
 - **Coverage**: **24 companies** across 4 industry categories:
-  - **IT Services (10)**: e.g., TCS (Ninja / Digital / Prime), Infosys, Wipro, Accenture, Cognizant, Capgemini, HCLTech, Tech Mahindra, LTIMindtree, Mphasis
-  - **Product & Big Tech (9)**: e.g., Google, Microsoft, Amazon, Meta, Flipkart, Zoho, Atlassian, Adobe, Oracle
-  - **Consulting / Big 4 (4)**: e.g., Deloitte, EY, PwC, KPMG
-  - **Automotive R&D (1)**: e.g., Bosch / Continental-style embedded/R&D track
-- **Granularity**: **97 role-specific round definitions**, including target role names, program tracks, CTC ranges, round durations, cutoff scores, evaluation focus areas, and company favicons/logos (`src/components/CompanyLogo.tsx`).
-- **How It Works**: Selecting a company and role dynamically assembles that company's exact marathon pipeline—switching between Aptitude, Memory Grid, Pattern Completion, Coding Lab, Agent Build/Debug, Group Discussion, Technical Interview, Managerial Interview, and HR Interview rounds rather than forcing every company through one generic flow. Admins can also customize workflows via **Admin CMS** (`src/pages/AdminCMS.tsx`).
+  - **IT Services (9)**: TCS (Ninja / Digital / Prime), Infosys (SE / DSE / SP), Wipro (Elite / Turbo), HCLTech, Accenture, Cognizant (GenC / GenC Next), Capgemini, Tech Mahindra, LTIMindtree
+  - **Product, Enterprise & Big Tech (10)**: IBM, Zoho, Freshworks, PayPal, Amazon, Google, Microsoft, Oracle, Cisco, Qualcomm
+  - **Consulting / Big 4 (4)**: Deloitte, EY, KPMG, PwC
+  - **Automotive R&D (1)**: Renault Nissan Technology & Business Centre India (RNTBCI)
+- **Granularity**: **97 role-specific round definitions**, including target role names, program tracks, CTC ranges, round durations, cutoff scores, evaluation focus areas, `templateId` bindings for practical build/debug rounds, and company logos (`src/components/CompanyLogo.tsx`). Admins can customize workflows via **Admin CMS** (`src/pages/AdminCMS.tsx`).
 
 ### 2. Historical & Practice Question Bank
-- **Source**: `assets/Intervion_24_Company_Historical_Interview_Question_Bank_2026.xlsx` (`src/data/companyQuestionBank.ts`)
+- **Source**: `assets/Intervion_24_Company_Historical_Interview_Question_Bank_2026.xlsx` → `src/data/companyQuestionBank.ts`
 - **Coverage**: **367 question records** mapped across all **24 companies**, bucketed by round type:
   - **Technical (`technical`)**: 189 records
   - **Coding & DSA (`coding`)**: 87 records
@@ -51,34 +52,65 @@ Intervion AI stores and structures two curated datasets inside `assets/` and com
 - **Evidence-Tier Transparency**: Every question carries an explicit evidence classification (`evidenceBadge`, `evidenceRank`, and `sourceUrl`):
   1. **`Candidate-Reported`** (80 records, Rank 1 — highest priority)
   2. **`Public Roundup`** (166 records, Rank 2)
-  3. **`Role-Aligned Practice`** (121 records, Rank 3 fallback — transparently labeled as practice material and never misattributed as a historically asked company question)
-- **Round Filtering**: If a company pipeline contains multiple interview stages (such as a **Technical Interview** followed by an **HR Interview** or **Managerial Interview**), the Technical interviewer pulls strictly from `technical` bank records while the HR/Managerial interviewer pulls from `hr` records.
+  3. **`Role-Aligned Practice`** (121 records, Rank 3 fallback — labeled as practice material and never misattributed as a historically asked question)
+- **Round Filtering**: Technical interviews pull strictly from `technical` records while HR/Managerial stages pull from `hr` records.
+
+---
+
+## Agent Dev Build & Agent Debug Rounds
+
+Both **Agent Project Build** (`/agent-build`, `src/pages/AgentProjectBuild.tsx`) and **Agent Debugging Challenge** (`/agent-debug`, `src/pages/AgentDebugChallenge.tsx`) simulate hands-on LLD machine coding and production debugging rounds using an in-browser multi-file Monaco IDE, automated CommonJS test sandbox, and AI Engineering Co-Pilot / Debug Mentor (`src/services/agentDevService.ts`).
+
+### Pre-Editor Task Instruction Briefing
+Before opening the code editor or starting the countdown timer, candidates always land on a dedicated **Task Briefing** screen containing:
+- **Company, Role & PYQ Context**: Shows the active recruiter, role track, round cutoff/duration, and IT-company PYQ pattern.
+- **Step-by-Step Task Instructions**: Clear numbered workflow explaining which files to edit, what invariants to satisfy, how to run `tests.js`, and how to use the AI assistant.
+- **API Contract / Defect Preview**: Full functional specification (`requirementsMd`) for Build rounds, or the reported production symptoms (`bugs`) for Debug rounds.
+- **Standalone Challenge Switcher**: When launched outside a Marathon session, candidates can select any company/PYQ task directly from the briefing screen before clicking **Start Task & Open Editor** (and can return to **Task Brief** anytime inside the workspace).
+
+### Round-Matched IT Company PYQ Task Banks
+
+#### Agent Project Build (`src/data/projectTemplates.ts`)
+Starter files ship as realistic scaffolds with `TODO` contracts and failing initial assertions so candidates implement the solution from requirements:
+
+| Template ID | Project Task | Matched Companies / Rounds |
+| :--- | :--- | :--- |
+| `zoho-ticket-reservation` | Railway Ticket Reservation & Waitlist Engine | Zoho (MTS Round 3 LLD PYQ), Freshworks (SE LLD Build) |
+| `enterprise-ttl-cache` | In-Memory TTL LRU Cache Engine | TCS Prime, Infosys Specialist Programmer, IBM Software Developer |
+| `rate-limiter-token-bucket` | In-Memory Rate Limiter (Token Bucket) | PayPal Backend / Full-Stack (API Throttling & Burst Control) |
+| `pub-sub-event-broker` | Event-Driven Pub/Sub Broker with Wildcards | Google SWE, Microsoft SWE, Amazon SDE I (LLD / Build) |
+| `expense-split-ledger` | Group Expense Splitter & Debt Simplifier | Standalone Product LLD Machine Coding Practice |
+
+#### Agent Debugging Challenge (`src/data/buggyProjects.ts`)
+Each scenario contains multi-symptom production bugs, diagnostic hints, a `README` architecture brief, project-specific Debug Mentor quick prompts, and an automated regression suite:
+
+| Project ID | Debugging Scenario | Matched Companies / Rounds |
+| :--- | :--- | :--- |
+| `debug-payroll-tax-engine` | Enterprise Payroll & Tax Slab Engine | Wipro Turbo, Accenture App Dev, Cognizant GenC Next |
+| `debug-sla-ticket-engine` | Support Ticket SLA & State Transition Engine | Zoho QA/Support, Freshworks QA/Support, Oracle Cloud |
+| `debug-ecommerce-cart` | E-Commerce Shopping Cart & Discount Engine | Amazon SDE I (Work-Style & Debugging Simulation) |
+| `debug-async-job-queue` | Async Background Job Worker Queue | Google SRE, Amazon CSA, IBM Technical Support |
+| `debug-telemetry-ring-buffer` | Circular Telemetry & Packet Ring Buffer | Cisco Systems/Net, Qualcomm Embedded, RNTBCI Automotive Embedded |
 
 ---
 
 ## How Dynamic & Adaptive Interviewing Works
 
 ### 1. Answer-Driven Conversation & Automatic Round Progression (`src/pages/HRInterview.tsx`)
-Instead of asking a fixed script of questions regardless of your answers, the Technical/Managerial/HR interviewer runs a structured evaluation loop on every turn:
-- **Turn-by-Turn Evaluation**: The model evaluates your latest answer (`0–100`) for technical/behavioral accuracy, clarity, concrete examples, and role relevance, and outputs both `<eval score="..." action="..." />` and `<reply>...</reply>`.
+Instead of asking a fixed script regardless of your answers, the Technical/Managerial/HR interviewer runs a structured evaluation loop on every turn:
+- **Turn-by-Turn Evaluation**: Evaluates your latest answer (`0–100`) for technical/behavioral accuracy, clarity, concrete examples, and role relevance using `<eval score="..." action="..." />` and `<reply>...</reply>`.
 - **Adaptive Branching Actions**:
-  - **`follow_up`**: If your answer is vague, brief, or misses a critical detail (max 1 follow-up per topic), the interviewer probes deeper before moving on.
-  - **`next_question`**: When your explanation is clear and sufficient (or after a follow-up), the interviewer briefly acknowledges your response and transitions to the next ranked company question.
-  - **`conclude`**: The round concludes automatically and smoothly triggers feedback generation when:
-    - All queued bank questions are covered, OR
-    - At least 3 turns are completed and your performance is consistently strong (`>= 88` average) or clearly insufficient (`< 45` average), OR
-    - Remaining interview timer falls under `75s`.
-- **Manual Review Gate**: Once a round finishes, **Intervion AI** computes your real weighted score (**80%** turn answer quality + **20%** live presence/posture telemetry), displays the full AI evaluation, and waits for you to click **Next Round** manually.
+  - **`follow_up`**: Probes deeper (max 1 follow-up per topic) when an answer is vague or misses a key detail.
+  - **`next_question`**: Acknowledges your answer and transitions to the next ranked company question.
+  - **`conclude`**: Automatically wraps up and generates feedback once all queued questions are covered, after ≥ 3 turns with consistently strong (`>= 88`) or insufficient (`< 45`) scores, or when remaining time drops below `75s`.
+- **Weighted Scoring**: Final interview score blends **80%** turn answer quality + **20%** live presence/posture telemetry.
 
 ### 2. Real-Time Facial Analysis & Behavioral Coaching (`src/services/faceLandmarkerService.ts`)
-During camera-enabled Technical, Managerial, and HR interviews, **MediaPipe FaceLandmarker** (`@mediapipe/tasks-vision`) processes webcam frames locally in the browser (~2.5 FPS) with zero external video uploads. Beyond basic camera checks (`low light`, `multiple people detected`), it provides real-time **interview behavior coaching** designed to actively improve how you present yourself:
-
-- **Eye Contact Tracking (`eyeContactOk`)**: Monitors head yaw/pitch and gaze orientation toward the interviewer/camera; prompts `"Keep eye contact with the interviewer"` or `"Keep eye contact with the interviewer (avoid looking down)"` when you look away or read off-screen.
-- **Posture Alignment (`postureStraight`)**: Checks shoulder/head tilt and horizontal centering in frame; coaches `"Sit straight and keep your shoulders level"` or `"Sit straight and stay centered in frame"`.
-- **Smile & Warm Expression (`isSmiling`)**: Measures mouth-corner elevation relative to lip geometry; gently reminds `"Remember to make a gentle smile while speaking"` during prolonged neutral/tense stretches and reinforces `"Great eye contact, upright posture & warm smile!"` when aligned.
-- **Live Sidebar Coaching & AI Awareness**:
-  - The right sidebar displays real-time **Eye Contact**, **Posture**, and **Expression** status badges alongside your live **Body Language & Presence** score and coaching message.
-  - These live behavioral metrics (`eyeContactOk`, `postureStraight`, `isSmiling`, `confidenceScore`, `instantFeedback`) are passed into the AI interviewer's prompt context so the interviewer can naturally weave brief, encouraging non-verbal nudges into conversation when needed, and session averages (`eyeContactRate`, `smileEngagementRate`, `averagePostureScore`, `faceVisibilityRate`, `positionStability`) are included in final round feedback.
+During camera-enabled Technical, Managerial, and HR interviews, **MediaPipe FaceLandmarker** (`@mediapipe/tasks-vision`) processes webcam frames locally in the browser (~2.5 FPS) with zero external video uploads:
+- **Eye Contact Tracking (`eyeContactOk`)**: Monitors head yaw/pitch and gaze orientation toward the camera.
+- **Posture Alignment (`postureStraight`)**: Checks shoulder/head tilt and horizontal centering.
+- **Smile & Warm Expression (`isSmiling`)**: Measures mouth-corner elevation and coaches natural warmth.
+- **AI Prompt Awareness**: Live behavioral metrics and session averages are passed to the interviewer context and final round review.
 
 ---
 
@@ -86,16 +118,16 @@ During camera-enabled Technical, Managerial, and HR interviews, **MediaPipe Face
 
 | Round / Module | Route | Key Capabilities |
 | :--- | :--- | :--- |
-| **Interview Marathon Hub** | `/mock-marathon` | Browse all 24 companies by category, search recruiters, pick role-specific tracks (e.g., Ninja / Digital / Prime), track progress across rounds, and manually review & advance between stages. |
+| **Interview Marathon Hub** | `/mock-marathon` | Browse all 24 companies by industry, search recruiters/roles, view exact multi-round pipelines, and advance manually after reviewing feedback. |
 | **Resume Analyzer (ATS)** | `/resume` | Upload resumes for ATS keyword parsing, role-fit gap analysis, formatting diagnostics, and targeted improvement recommendations. |
-| **Aptitude & Reasoning Test** | `/aptitude` | Timed MCQ round covering numerical, verbal, and logical topics tailored to the active company/track and seeded with company aptitude questions when available. |
-| **3×3 Memory Grid** | `/memory-grid` | 15-second timed visual-spatial memorization & pattern recall game simulating cognitive hiring assessments. |
-| **Pattern Completion** | `/patterns` | Raven's-style 3×3 matrix and visual inductive/deductive reasoning puzzles with difficulty progression. |
-| **Coding Lab + Advice Mentor** | `/coding` | Monaco Editor supporting **JavaScript, Python, C++, and Java** with live sample & hidden test execution (`server/index.ts`), company coding question prompts, and a post-submission **AI Optimization Mentor** that critiques Big-O time/space complexity **without giving away solution code**. |
-| **Agent Project Build** | `/agent-build` | Practical multi-file project implementation round evaluating architecture, feature completion, and AI-reviewed engineering quality. |
-| **Agent Debugging Challenge** | `/agent-debug` | Realistic buggy project environments where candidates locate root causes, fix logic/runtime defects, and pass verification checks. |
-| **Multi-Person GD Room** | `/group-discussion` | Multi-participant AI Group Discussion featuring distinct AI peers (**Priya** and **Rahul**) debating company-relevant topics alongside you, complete with realistic turn-taking, voice I/O, and group dynamics evaluation. |
-| **Technical / Managerial / HR Interview** | `/hr` | Mode-aware adaptive interviewer backed by the 367-record company question bank, live MediaPipe facial/eye-contact/posture/smile coaching, turn-by-turn scoring, automatic wrap-up, and voice interaction. |
+| **Aptitude & Reasoning Test** | `/aptitude` | Timed MCQ round covering numerical, verbal, and logical topics tailored to the active company/track and seeded with company aptitude questions. |
+| **3×3 Memory Grid** | `/memory-grid` | 15-second timed visual-spatial memorization & pattern recall game simulating cognitive hiring assessments (e.g., IBM, Accenture). |
+| **Pattern Completion** | `/patterns` | Raven's-style 3×3 matrix and inductive/deductive visual reasoning puzzles with difficulty progression. |
+| **Coding Lab + Advice Mentor** | `/coding` | Monaco Editor supporting **JavaScript, Python, C++, and Java** with live sample & hidden test execution (`server/index.ts`), company coding prompts, and a post-submission **AI Optimization Mentor**. |
+| **Agent Project Build** | `/agent-build` | Pre-editor Task Briefing + multi-file Monaco IDE + async CommonJS test runner + AI Co-Pilot matched to company LLD/Build PYQs. |
+| **Agent Debugging Challenge** | `/agent-debug` | Pre-editor Incident Briefing + multi-file buggy projects + defect checklist + live regression tests + Socratic Debug Mentor matched to company Debug PYQs. |
+| **Multi-Person GD Room** | `/group-discussion` | Multi-participant AI Group Discussion featuring distinct AI peers (**Priya** and **Rahul**) with realistic turn-taking, voice I/O, and group dynamics scoring. |
+| **Technical / Managerial / HR Interview** | `/hr` | Mode-aware adaptive interviewer backed by the 367-record company question bank, live MediaPipe coaching, turn-by-turn scoring, and multilingual voice interaction. |
 | **Admin Analytics & CMS** | `/admin`, `/admin/cms` | Placement readiness analytics across students and custom round/company workflow management. |
 
 ---
@@ -111,8 +143,26 @@ Both the **Group Discussion Room** (`/group-discussion`) and **HR / Technical In
 - **Malayalam — മലയാളം** (`ml-IN`)
 
 **Voice Routing (`src/services/ttsService.ts`, `src/services/sarvamService.ts`, `server/index.ts`)**:
-- Primary neural TTS and STT via **Sarvam AI** (`bulbul:v3` / `/api/sarvam/tts` and `/api/sarvam/stt`), assigning distinct voices for the HR interviewer (female/male) and GD peers (**Priya** and **Rahul**).
+- Primary neural TTS & STT via **Sarvam AI** (`bulbul:v3` via `/api/sarvam/tts` and `/api/sarvam/stt`).
 - Automatic fallback to **Web Speech API** (`window.speechSynthesis`) in browsers and **Capacitor Text-to-Speech / Speech Recognition** on Android builds.
+
+---
+
+## Project Structure
+
+```text
+├── api/                     # Serverless API handlers (coding execution, Sarvam TTS/STT)
+├── assets/                  # Source Excel datasets, app icons, splash assets
+├── server/                  # Express 4 backend & Vite dev middleware (server/index.ts)
+├── src/
+│   ├── components/          # Shared UI, DashboardLayout, CompanyLogo, CodingAgentPanel, cognitive games
+│   ├── data/                # Typed datasets: companySelectionData, companyQuestionBank, projectTemplates, buggyProjects, codingProblemBank
+│   ├── pages/               # Route views (MockMarathon, AgentProjectBuild, AgentDebugChallenge, CodingLab, HRInterview, etc.)
+│   ├── services/            # AI & hardware services (agentDevService, geminiService, codingAgentService, sarvamService, faceLandmarkerService)
+│   ├── store/               # Zustand state stores (useStore.ts, useCmsStore.ts)
+│   └── types/               # Shared TypeScript definitions (company.ts, language.ts)
+└── android/                 # Capacitor Android native project
+```
 
 ---
 
@@ -129,7 +179,7 @@ Both the **Group Discussion Room** (`/group-discussion`) and **HR / Technical In
 
 ### Prerequisites
 - Node.js `v20+` (tested with `v22.x`) and `npm`
-- API keys for AI & voice services configured in `.env`
+- API keys configured in `.env` (optional fallback logic keeps local problem banks and in-browser test runners working even if an LLM key is unavailable)
 
 ### Environment Variables
 Create a `.env` file in the repository root:
@@ -153,7 +203,7 @@ npm install
 npm run dev
 ```
 
-### Useful Scripts
+### Verification & Build Scripts
 
 ```bash
 # Type-check with TypeScript

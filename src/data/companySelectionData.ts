@@ -15,6 +15,7 @@ function r(
     topic?: string;
     patternCount?: number;
     memoryTimeSeconds?: number;
+    templateId?: string;
     interviewMode?: NonNullable<InterviewRound["config"]>["interviewMode"];
     applicability?: string;
     evidenceNote?: string;
@@ -37,6 +38,7 @@ function r(
       topic: opts?.topic,
       memoryTimeSeconds: opts?.memoryTimeSeconds ?? (type === "memory-grid" ? 15 : undefined),
       patternCount: opts?.patternCount ?? (type === "pattern" ? 6 : undefined),
+      templateId: opts?.templateId,
       interviewMode: opts?.interviewMode,
     },
   };
@@ -95,7 +97,7 @@ export const DATASET_COMPANIES: Company[] = [
         workflow: [
           r("tcs-p-1", "aptitude", "NQT Foundation", 30, ["Numerical ability", "Verbal ability", "Reasoning ability"], { cutoff: 75, questionCount: 10 }),
           r("tcs-p-2", "coding", "NQT Advanced / Coding", 75, ["DSA", "Optimal algorithms", "Edge-case complexity"], { cutoff: 75, questionCount: 3 }),
-          r("tcs-p-3", "agent-build", "Prime Implementation Task", 40, ["Modular design", "System implementation", "Requirement fidelity"], { cutoff: 70 }),
+          r("tcs-p-3", "agent-build", "Prime Implementation Task", 40, ["Modular design", "System implementation", "Requirement fidelity"], { cutoff: 70, templateId: "enterprise-ttl-cache" }),
           r("tcs-p-4", "hr", "Technical Interview", 35, ["System design basics", "DSA", "CS fundamentals", "Projects"], { interviewMode: "technical" }),
           r("tcs-p-5", "hr", "Managerial / HR Interview", 20, ["Ownership", "Leadership potential", "Role fit"], { interviewMode: "managerial" }),
         ],
@@ -156,7 +158,7 @@ export const DATASET_COMPANIES: Company[] = [
         focusSummary: "High-bar competitive coding, practical architecture implementation, and in-depth technical interview.",
         workflow: [
           r("inf-sp-1", "coding", "SP Advanced Coding", 90, ["Hard DSA", "Dynamic programming", "Optimization"], { cutoff: 75, questionCount: 3 }),
-          r("inf-sp-2", "agent-build", "Practical System Build", 45, ["Scalable design", "Clean architecture", "Edge-case testing"], { cutoff: 75 }),
+          r("inf-sp-2", "agent-build", "Practical System Build", 45, ["Scalable design", "Clean architecture", "Edge-case testing"], { cutoff: 75, templateId: "enterprise-ttl-cache" }),
           r("inf-sp-3", "hr", "Specialist Technical Interview", 40, ["Algorithms", "System architecture", "CS depth"], { interviewMode: "technical" }),
           r("inf-sp-4", "hr", "HR Fit Discussion", 15, ["Ownership", "Learning agility"], { interviewMode: "hr" }),
         ],
@@ -206,7 +208,7 @@ export const DATASET_COMPANIES: Company[] = [
         workflow: [
           r("wip-tb-1", "aptitude", "Aptitude & Cognitive", 35, ["Quantitative aptitude", "Logical reasoning", "Verbal ability"], { cutoff: 70, questionCount: 10 }),
           r("wip-tb-2", "coding", "Coding Assessment", 60, ["DSA", "String & Array logic"], { cutoff: 65, questionCount: 2 }),
-          r("wip-tb-3", "agent-debug", "Code Debugging Round", 30, ["Defect triage", "Edge-case resolution"], { cutoff: 70 }),
+          r("wip-tb-3", "agent-debug", "Code Debugging Round", 30, ["Defect triage", "Edge-case resolution"], { cutoff: 70, templateId: "debug-payroll-tax-engine" }),
           r("wip-tb-4", "hr", "Technical Interview", 30, ["OOP", "DBMS", "OS", "Projects"], { interviewMode: "technical" }),
           r("wip-tb-5", "hr", "HR Interview", 15, ["Behavioral examples", "Motivation"], { interviewMode: "hr" }),
         ],
@@ -310,7 +312,7 @@ export const DATASET_COMPANIES: Company[] = [
           r("acc-ada-1", "resume", "Application Review", 5, ["Eligibility", "Resume"]),
           r("acc-ada-2", "pattern", "Cognitive Pattern Assessment", 12, ["Abstract & matrix reasoning"], { cutoff: 65, patternCount: 6 }),
           r("acc-ada-3", "aptitude", "Technical Assessment", 30, ["Software fundamentals", "SDLC", "DBMS"], { cutoff: 65, questionCount: 10 }),
-          r("acc-ada-4", "agent-debug", "Application Debugging Task", 30, ["Bug isolation", "Edge-case repair"], { cutoff: 70 }),
+          r("acc-ada-4", "agent-debug", "Application Debugging Task", 30, ["Bug isolation", "Edge-case repair"], { cutoff: 70, templateId: "debug-payroll-tax-engine" }),
           r("acc-ada-5", "hr", "HR & Technical Discussion", 25, ["Role fit", "Communication"], { interviewMode: "hr" }),
         ],
       },
@@ -359,7 +361,7 @@ export const DATASET_COMPANIES: Company[] = [
         workflow: [
           r("cog-gn-1", "resume", "Application & Screening", 5, ["Resume", "Skills match"]),
           r("cog-gn-2", "coding", "GenC Next Coding Assessment", 60, ["DSA", "SQL/Backend logic"], { cutoff: 70, questionCount: 2 }),
-          r("cog-gn-3", "agent-debug", "Code Debugging & Quality Check", 30, ["Logic fixes", "Regression testing"], { cutoff: 70 }),
+          r("cog-gn-3", "agent-debug", "Code Debugging & Quality Check", 30, ["Logic fixes", "Regression testing"], { cutoff: 70, templateId: "debug-payroll-tax-engine" }),
           r("cog-gn-4", "hr", "Technical & Behavioral Interview", 35, ["Full-stack design", "Problem solving", "Role fit"], { interviewMode: "technical" }),
         ],
       },
@@ -576,7 +578,7 @@ export const DATASET_COMPANIES: Company[] = [
         workflow: [
           r("ibm-dev-1", "resume", "Application Screening", 5, ["Resume", "Engineering projects"]),
           r("ibm-dev-2", "coding", "Developer Coding Test", 60, ["DSA", "Algorithms"], { cutoff: 70, questionCount: 2 }),
-          r("ibm-dev-3", "agent-build", "Module Implementation Task", 40, ["API design", "Modular code"], { cutoff: 70 }),
+          r("ibm-dev-3", "agent-build", "Module Implementation Task", 40, ["API design", "Modular code"], { cutoff: 70, templateId: "enterprise-ttl-cache" }),
           r("ibm-dev-4", "hr", "Technical & Behavioral Interview", 35, ["Architecture", "CS fundamentals", "Collaboration"], { interviewMode: "technical" }),
         ],
       },
@@ -587,7 +589,7 @@ export const DATASET_COMPANIES: Company[] = [
         focusSummary: "Cognitive & technical aptitude, live codebase/issue debugging round, and customer-centric interview.",
         workflow: [
           r("ibm-sup-1", "aptitude", "Technical & Networking Aptitude", 35, ["Networking", "Linux/OS", "Troubleshooting logic"], { cutoff: 65, questionCount: 10 }),
-          r("ibm-sup-2", "agent-debug", "Issue Triage & Debugging", 30, ["Root-cause analysis", "Log inspection"], { cutoff: 70 }),
+          r("ibm-sup-2", "agent-debug", "Issue Triage & Debugging", 30, ["Root-cause analysis", "Log inspection"], { cutoff: 70, templateId: "debug-async-job-queue" }),
           r("ibm-sup-3", "hr", "Technical Support & HR Interview", 25, ["Customer empathy", "Incident handling", "Communication"], { interviewMode: "communication" }),
         ],
       },
@@ -612,7 +614,7 @@ export const DATASET_COMPANIES: Company[] = [
     workflow: [
       r("zoh-dev-1", "aptitude", "Written / Aptitude & Output Prediction", 35, ["Aptitude", "Programming fundamentals", "C/Java output prediction"], { cutoff: 70, questionCount: 12 }),
       r("zoh-dev-2", "coding", "Coding Round 1", 60, ["Basic programming", "Arrays", "Strings", "Logic"], { cutoff: 70, questionCount: 2 }),
-      r("zoh-dev-3", "agent-build", "Advanced Coding / LLD Implementation", 45, ["Application implementation", "Low-level design", "Edge cases"], { cutoff: 70 }),
+      r("zoh-dev-3", "agent-build", "Advanced Coding / LLD Implementation", 45, ["Application implementation", "Low-level design", "Edge cases"], { cutoff: 70, templateId: "zoho-ticket-reservation" }),
       r("zoh-dev-4", "hr", "Technical Interview", 35, ["Programming", "OOP", "DBMS", "Projects"], { interviewMode: "technical" }),
       r("zoh-dev-5", "hr", "Managerial / HR Interview", 20, ["Communication", "Ownership", "Role fit"], { interviewMode: "managerial" }),
     ],
@@ -625,7 +627,7 @@ export const DATASET_COMPANIES: Company[] = [
         workflow: [
           r("zoh-dev-1", "aptitude", "Written / Aptitude & Output Prediction", 35, ["Aptitude", "Output prediction", "Loops & Pointers"], { cutoff: 70, questionCount: 12 }),
           r("zoh-dev-2", "coding", "Coding Round 1", 60, ["Arrays", "Strings", "Matrix & Logic"], { cutoff: 70, questionCount: 2 }),
-          r("zoh-dev-3", "agent-build", "Advanced Coding / LLD Build", 45, ["Object-oriented LLD", "Modular implementation"], { cutoff: 70 }),
+          r("zoh-dev-3", "agent-build", "Advanced Coding / LLD Build", 45, ["Object-oriented LLD", "Modular implementation"], { cutoff: 70, templateId: "zoho-ticket-reservation" }),
           r("zoh-dev-4", "hr", "Technical Interview", 35, ["OOP", "DBMS", "Projects"], { interviewMode: "technical" }),
           r("zoh-dev-5", "hr", "Managerial / HR", 20, ["Ownership", "Role fit"], { interviewMode: "managerial" }),
         ],
@@ -638,7 +640,7 @@ export const DATASET_COMPANIES: Company[] = [
         workflow: [
           r("zoh-qa-1", "aptitude", "Aptitude & QA Logic", 35, ["Logical reasoning", "Software testing basics", "Boundary cases"], { cutoff: 65, questionCount: 10 }),
           r("zoh-qa-2", "coding", "Coding Round 1", 45, ["Strings", "Logic", "Input validation"], { cutoff: 60, questionCount: 2 }),
-          r("zoh-qa-3", "agent-debug", "Bug Hunting & Debugging", 35, ["Defect reproduction", "Test fixes"], { cutoff: 75 }),
+          r("zoh-qa-3", "agent-debug", "Bug Hunting & Debugging", 35, ["Defect reproduction", "Test fixes"], { cutoff: 75, templateId: "debug-sla-ticket-engine" }),
           r("zoh-qa-4", "hr", "QA Technical & HR Interview", 30, ["Test automation", "Edge cases", "Ownership"], { interviewMode: "technical" }),
         ],
       },
@@ -661,7 +663,7 @@ export const DATASET_COMPANIES: Company[] = [
         focusSummary: "Aptitude & logic, debugging existing broken workflows, communication & product support interviews.",
         workflow: [
           r("zoh-sup-1", "aptitude", "Aptitude & Logic Test", 30, ["Verbal", "Analytical reasoning", "SQL basics"], { cutoff: 65, questionCount: 10 }),
-          r("zoh-sup-2", "agent-debug", "Code & Workflow Debugging", 30, ["Issue isolation", "Quick fixes"], { cutoff: 70 }),
+          r("zoh-sup-2", "agent-debug", "Code & Workflow Debugging", 30, ["Issue isolation", "Quick fixes"], { cutoff: 70, templateId: "debug-sla-ticket-engine" }),
           r("zoh-sup-3", "hr", "Technical Support & HR Interview", 30, ["Troubleshooting", "Customer communication", "Role fit"], { interviewMode: "communication" }),
         ],
       },
@@ -686,7 +688,7 @@ export const DATASET_COMPANIES: Company[] = [
     workflow: [
       r("fw-se-1", "resume", "Resume Screening", 5, ["SaaS engineering projects", "Tech stack fit"]),
       r("fw-se-2", "coding", "Online Coding Assessment", 60, ["DSA", "Problem solving"], { cutoff: 70, questionCount: 2 }),
-      r("fw-se-3", "agent-build", "Practical Design / LLD Build", 45, ["API/service design", "Clean code", "Scalability"], { cutoff: 70 }),
+      r("fw-se-3", "agent-build", "Practical Design / LLD Build", 45, ["API/service design", "Clean code", "Scalability"], { cutoff: 70, templateId: "zoho-ticket-reservation" }),
       r("fw-se-4", "hr", "Technical Interviews (DSA & Projects)", 35, ["DSA", "OOP", "DBMS", "Projects"], { interviewMode: "technical" }),
       r("fw-se-5", "hr", "Hiring Manager / Behavioral HR", 20, ["Product ownership", "Customer focus", "Teamwork"], { interviewMode: "behavioral" }),
     ],
@@ -699,7 +701,7 @@ export const DATASET_COMPANIES: Company[] = [
         workflow: [
           r("fw-se-1", "resume", "Resume Screening", 5, ["Projects", "Core CS"]),
           r("fw-se-2", "coding", "Online Coding Assessment", 60, ["DSA", "Algorithms"], { cutoff: 70, questionCount: 2 }),
-          r("fw-se-3", "agent-build", "Design & LLD Build", 45, ["Clean architecture", "Rate limiter / Broker design"], { cutoff: 70 }),
+          r("fw-se-3", "agent-build", "Design & LLD Build", 45, ["Clean architecture", "Rate limiter / Broker design"], { cutoff: 70, templateId: "zoho-ticket-reservation" }),
           r("fw-se-4", "hr", "Technical Interview", 35, ["DSA", "DBMS", "System design basics"], { interviewMode: "technical" }),
           r("fw-se-5", "hr", "Hiring Manager / HR", 20, ["Behavioral ownership", "Culture fit"], { interviewMode: "behavioral" }),
         ],
@@ -712,7 +714,7 @@ export const DATASET_COMPANIES: Company[] = [
         workflow: [
           r("fw-qa-1", "resume", "Resume Screening", 5, ["Testing & engineering projects"]),
           r("fw-qa-2", "aptitude", "QA & Programming Fundamentals", 35, ["Testing strategies", "Edge cases", "SQL & Scripting"], { cutoff: 65, questionCount: 10 }),
-          r("fw-qa-3", "agent-debug", "Debugging & Test Verification", 35, ["Defect isolation", "Unit test recovery"], { cutoff: 75 }),
+          r("fw-qa-3", "agent-debug", "Debugging & Test Verification", 35, ["Defect isolation", "Unit test recovery"], { cutoff: 75, templateId: "debug-sla-ticket-engine" }),
           r("fw-qa-4", "hr", "QA Technical & HR Interview", 30, ["Automation", "Bug lifecycle", "Behavioral fit"], { interviewMode: "technical" }),
         ],
       },
@@ -724,7 +726,7 @@ export const DATASET_COMPANIES: Company[] = [
         workflow: [
           r("fw-sup-1", "resume", "Resume Screening", 5, ["Technical support readiness"]),
           r("fw-sup-2", "aptitude", "Analytical & Web Tech Test", 30, ["HTTP/REST basics", "Debugging logic", "SQL"], { cutoff: 65, questionCount: 10 }),
-          r("fw-sup-3", "agent-debug", "Production Bug Triage", 30, ["Log analysis", "Bug fixing"], { cutoff: 70 }),
+          r("fw-sup-3", "agent-debug", "Production Bug Triage", 30, ["Log analysis", "Bug fixing"], { cutoff: 70, templateId: "debug-sla-ticket-engine" }),
           r("fw-sup-4", "hr", "Support & HR Interview", 25, ["Customer empathy", "Clear explanation"], { interviewMode: "communication" }),
         ],
       },
@@ -772,7 +774,7 @@ export const DATASET_COMPANIES: Company[] = [
         focusSummary: "Coding screen, practical API/rate-limiter build round, backend architecture interview, and behavioral discussion.",
         workflow: [
           r("pp-be-1", "coding", "Online Coding Screen", 60, ["DSA", "HashMaps & Concurrency"], { cutoff: 70, questionCount: 2 }),
-          r("pp-be-2", "agent-build", "Backend Service Implementation", 45, ["Rate limiting", "Idempotency", "API contracts"], { cutoff: 75 }),
+          r("pp-be-2", "agent-build", "Backend Service Implementation", 45, ["Rate limiting", "Idempotency", "API contracts"], { cutoff: 75, templateId: "rate-limiter-token-bucket" }),
           r("pp-be-3", "hr", "Backend Technical Interview", 35, ["REST APIs", "Databases", "Transactions", "Projects"], { interviewMode: "technical" }),
           r("pp-be-4", "hr", "Behavioral / HR Discussion", 20, ["Security mindset", "Ownership"], { interviewMode: "behavioral" }),
         ],
@@ -797,8 +799,8 @@ export const DATASET_COMPANIES: Company[] = [
     targetRole: "SDE I (Software Development Engineer)",
     workflow: [
       r("amz-sde-1", "coding", "Online Assessment (OA)", 70, ["DSA coding", "Time & space optimization"], { cutoff: 70, questionCount: 2 }),
-      r("amz-sde-2", "agent-debug", "Work-Style & Debugging Simulation", 35, ["Code debugging", "Edge-case detection"], { cutoff: 70 }),
-      r("amz-sde-3", "agent-build", "Technical Loop (LLD / Build)", 45, ["Object-oriented design", "Modular implementation"], { cutoff: 70 }),
+      r("amz-sde-2", "agent-debug", "Work-Style & Debugging Simulation", 35, ["Code debugging", "Edge-case detection"], { cutoff: 70, templateId: "debug-ecommerce-cart" }),
+      r("amz-sde-3", "agent-build", "Technical Loop (LLD / Build)", 45, ["Object-oriented design", "Modular implementation"], { cutoff: 70, templateId: "pub-sub-event-broker" }),
       r("amz-sde-4", "hr", "Technical & Coding Interview", 35, ["DSA", "CS fundamentals", "Problem-solving"], { interviewMode: "technical" }),
       r("amz-sde-5", "hr", "Behavioral (Leadership Principles)", 25, ["Amazon Leadership Principles", "STAR examples", "Customer Obsession", "Ownership"], { interviewMode: "behavioral" }),
     ],
@@ -810,8 +812,8 @@ export const DATASET_COMPANIES: Company[] = [
         focusSummary: "OA coding, work-style/debugging simulation, LLD implementation, technical DSA loop, and Leadership Principles STAR interview.",
         workflow: [
           r("amz-sde-1", "coding", "Online Assessment (OA)", 70, ["DSA", "Optimal complexity"], { cutoff: 70, questionCount: 2 }),
-          r("amz-sde-2", "agent-debug", "Debugging & Work Simulation", 35, ["Defect isolation", "Unit test recovery"], { cutoff: 70 }),
-          r("amz-sde-3", "agent-build", "Technical Design & Build", 45, ["LLD", "Clean abstractions"], { cutoff: 70 }),
+          r("amz-sde-2", "agent-debug", "Debugging & Work Simulation", 35, ["Defect isolation", "Unit test recovery"], { cutoff: 70, templateId: "debug-ecommerce-cart" }),
+          r("amz-sde-3", "agent-build", "Technical Design & Build", 45, ["LLD", "Clean abstractions"], { cutoff: 70, templateId: "pub-sub-event-broker" }),
           r("amz-sde-4", "hr", "Technical Loop Interview", 35, ["DSA", "CS fundamentals", "Trade-offs"], { interviewMode: "technical" }),
           r("amz-sde-5", "hr", "Leadership Principles Interview", 25, ["Customer Obsession", "Bias for Action", "STAR examples"], { interviewMode: "behavioral" }),
         ],
@@ -823,7 +825,7 @@ export const DATASET_COMPANIES: Company[] = [
         focusSummary: "Networking/OS technical assessment, debugging broken services, technical troubleshooting interview, and Leadership Principles.",
         workflow: [
           r("amz-csa-1", "aptitude", "Cloud, Linux & Networking OA", 40, ["TCP/IP & DNS", "Linux OS", "Cloud fundamentals"], { cutoff: 70, questionCount: 12 }),
-          r("amz-csa-2", "agent-debug", "Troubleshooting & Debugging Round", 35, ["Error diagnosis", "Concurrency & logic fixes"], { cutoff: 75 }),
+          r("amz-csa-2", "agent-debug", "Troubleshooting & Debugging Round", 35, ["Error diagnosis", "Concurrency & logic fixes"], { cutoff: 75, templateId: "debug-async-job-queue" }),
           r("amz-csa-3", "hr", "Technical Fundamentals Interview", 35, ["Networking", "OS internals", "Troubleshooting"], { interviewMode: "technical" }),
           r("amz-csa-4", "hr", "Leadership Principles Interview", 25, ["Dive Deep", "Customer Obsession", "STAR format"], { interviewMode: "behavioral" }),
         ],
@@ -849,7 +851,7 @@ export const DATASET_COMPANIES: Company[] = [
     workflow: [
       r("goo-swe-1", "resume", "Resume / Recruiter Screening", 5, ["Role fit", "Academic & project experience"]),
       r("goo-swe-2", "coding", "Technical Coding Screening", 60, ["DSA", "Algorithms", "Clean code & complexity"], { cutoff: 75, questionCount: 2 }),
-      r("goo-swe-3", "agent-build", "Technical Loop: System Implementation", 45, ["DSA", "Modular design", "Problem-solving"], { cutoff: 75 }),
+      r("goo-swe-3", "agent-build", "Technical Loop: System Implementation", 45, ["DSA", "Modular design", "Problem-solving"], { cutoff: 75, templateId: "pub-sub-event-broker" }),
       r("goo-swe-4", "hr", "Technical & Googleyness Interview", 35, ["Algorithmic reasoning", "Team fit", "Ambiguity handling"], { interviewMode: "technical" }),
     ],
     roles: [
@@ -861,7 +863,7 @@ export const DATASET_COMPANIES: Company[] = [
         workflow: [
           r("goo-swe-1", "resume", "Resume / Recruiter Screening", 5, ["Role fit", "Projects"]),
           r("goo-swe-2", "coding", "Technical Screening", 60, ["DSA", "Algorithms", "Time/Space optimization"], { cutoff: 75, questionCount: 2 }),
-          r("goo-swe-3", "agent-build", "Technical Loop Build", 45, ["Clean design", "Edge cases", "Testing"], { cutoff: 75 }),
+          r("goo-swe-3", "agent-build", "Technical Loop Build", 45, ["Clean design", "Edge cases", "Testing"], { cutoff: 75, templateId: "pub-sub-event-broker" }),
           r("goo-swe-4", "hr", "Team Matching & Googleyness", 30, ["Collaboration", "Problem-solving", "Team fit"], { interviewMode: "behavioral" }),
         ],
       },
@@ -874,7 +876,7 @@ export const DATASET_COMPANIES: Company[] = [
           r("goo-sre-1", "resume", "Resume Screening", 5, ["Systems & automation projects"]),
           r("goo-sre-2", "aptitude", "OS, Linux & Networking Screen", 35, ["OS internals", "Networking", "Concurrency"], { cutoff: 75, questionCount: 10 }),
           r("goo-sre-3", "coding", "Coding & Automation Screen", 50, ["Algorithms", "Scripting & parsing"], { cutoff: 70, questionCount: 2 }),
-          r("goo-sre-4", "agent-debug", "Incident Debugging Round", 35, ["Concurrency bug triage", "Memory/Queue stability"], { cutoff: 75 }),
+          r("goo-sre-4", "agent-debug", "Incident Debugging Round", 35, ["Concurrency bug triage", "Memory/Queue stability"], { cutoff: 75, templateId: "debug-async-job-queue" }),
           r("goo-sre-5", "hr", "Systems & Team Fit Interview", 30, ["Reliability mindset", "Incident response", "Googleyness"], { interviewMode: "technical" }),
         ],
       },
@@ -899,7 +901,7 @@ export const DATASET_COMPANIES: Company[] = [
     workflow: [
       r("ms-swe-1", "resume", "Application / Resume Screen", 5, ["Projects", "Core engineering profile"]),
       r("ms-swe-2", "coding", "Online Coding Assessment", 65, ["DSA", "Algorithms", "Edge-case rigor"], { cutoff: 70, questionCount: 3 }),
-      r("ms-swe-3", "agent-build", "Technical Design & Implementation", 45, ["OOP & Design patterns", "Clean architecture"], { cutoff: 70 }),
+      r("ms-swe-3", "agent-build", "Technical Design & Implementation", 45, ["OOP & Design patterns", "Clean architecture"], { cutoff: 70, templateId: "pub-sub-event-broker" }),
       r("ms-swe-4", "hr", "Technical & AA Managerial Loop", 35, ["DSA", "CS fundamentals", "Growth mindset", "Behavioral"], { interviewMode: "technical" }),
     ],
     roles: [
@@ -911,7 +913,7 @@ export const DATASET_COMPANIES: Company[] = [
         workflow: [
           r("ms-swe-1", "resume", "Application / Resume Screen", 5, ["Projects", "CS background"]),
           r("ms-swe-2", "coding", "Online Coding Screen", 65, ["DSA", "Algorithms"], { cutoff: 70, questionCount: 3 }),
-          r("ms-swe-3", "agent-build", "Design & Implementation Loop", 45, ["Modular code", "Design patterns"], { cutoff: 70 }),
+          r("ms-swe-3", "agent-build", "Design & Implementation Loop", 45, ["Modular code", "Design patterns"], { cutoff: 70, templateId: "pub-sub-event-broker" }),
           r("ms-swe-4", "hr", "Technical & AA Interview", 35, ["CS fundamentals", "Growth mindset", "Collaboration"], { interviewMode: "technical" }),
         ],
       },
@@ -974,7 +976,7 @@ export const DATASET_COMPANIES: Company[] = [
         workflow: [
           r("ora-cl-1", "resume", "Resume Screening", 5, ["Backend/Cloud projects"]),
           r("ora-cl-2", "coding", "Coding Assessment", 55, ["DSA", "Backend logic"], { cutoff: 65, questionCount: 2 }),
-          r("ora-cl-3", "agent-debug", "Application Debugging Round", 35, ["Logic fixes", "Edge cases"], { cutoff: 70 }),
+          r("ora-cl-3", "agent-debug", "Application Debugging Round", 35, ["Logic fixes", "Edge cases"], { cutoff: 70, templateId: "debug-sla-ticket-engine" }),
           r("ora-cl-4", "hr", "Cloud Technical & Manager Interview", 35, ["DBMS", "Distributed systems basics", "Projects"], { interviewMode: "technical" }),
         ],
       },
@@ -1025,7 +1027,7 @@ export const DATASET_COMPANIES: Company[] = [
         workflow: [
           r("cis-net-1", "resume", "Resume Screen", 5, ["Networking/Systems focus"]),
           r("cis-net-2", "aptitude", "Networking & C/OS Fundamentals", 40, ["TCP/IP", "Routing & Switching", "C pointers & OS"], { cutoff: 70, questionCount: 12 }),
-          r("cis-net-3", "agent-debug", "Systems & Queue Debugging", 35, ["Concurrency lock fixes", "Memory/error handling"], { cutoff: 70 }),
+          r("cis-net-3", "agent-debug", "Systems & Queue Debugging", 35, ["Concurrency lock fixes", "Memory/error handling"], { cutoff: 70, templateId: "debug-telemetry-ring-buffer" }),
           r("cis-net-4", "hr", "Systems Technical & Behavioral", 35, ["Protocols", "Debugging methodology", "Projects"], { interviewMode: "technical" }),
         ],
       },
@@ -1087,7 +1089,7 @@ export const DATASET_COMPANIES: Company[] = [
         workflow: [
           r("qc-em-1", "resume", "Resume / CGPA Screening", 5, ["Embedded projects", "Hardware/firmware skills"]),
           r("qc-em-2", "aptitude", "Digital & Embedded C Test", 45, ["Embedded C", "Bitwise operations", "Digital logic", "RTOS"], { cutoff: 70, questionCount: 12 }),
-          r("qc-em-3", "agent-debug", "Firmware & Concurrency Debugging", 35, ["Race conditions", "Memory & state bugs"], { cutoff: 70 }),
+          r("qc-em-3", "agent-debug", "Firmware & Concurrency Debugging", 35, ["Race conditions", "Memory & state bugs"], { cutoff: 70, templateId: "debug-telemetry-ring-buffer" }),
           r("qc-em-4", "hr", "Embedded Technical & HR", 40, ["RTOS", "Interrupts", "Hardware interfacing"], { interviewMode: "technical" }),
         ],
       },
@@ -1355,7 +1357,7 @@ export const DATASET_COMPANIES: Company[] = [
         workflow: [
           r("rn-em-1", "aptitude", "Aptitude & Embedded Domain Test", 40, ["Quantitative", "Embedded C", "Automotive electronics & CAN basics"], { cutoff: 65, questionCount: 12 }),
           r("rn-em-2", "pattern", "Spatial & Mechanical Pattern Test", 12, ["Rotational reasoning", "Matrix logic"], { cutoff: 65, patternCount: 6 }),
-          r("rn-em-3", "agent-debug", "Embedded Logic Debugging", 30, ["Edge-case detection", "State bug fixes"], { cutoff: 65 }),
+          r("rn-em-3", "agent-debug", "Embedded Logic Debugging", 30, ["Edge-case detection", "State bug fixes"], { cutoff: 65, templateId: "debug-telemetry-ring-buffer" }),
           r("rn-em-4", "hr", "Automotive Technical & HR", 30, ["Embedded systems", "Final year project", "Relocation"], { interviewMode: "technical" }),
         ],
       },

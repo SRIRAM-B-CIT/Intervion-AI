@@ -99,13 +99,24 @@ export interface DevAgentMessage {
 
 export async function askDevCoPilot(params: {
   projectTitle: string;
+  companyContext?: string;
   requirementsMd: string;
+  readmeMd?: string;
   currentFiles: Record<string, string>;
   activeFile: string;
   history: DevAgentMessage[];
   userPrompt: string;
 }): Promise<string> {
-  const { projectTitle, requirementsMd, currentFiles, activeFile, history, userPrompt } = params;
+  const {
+    projectTitle,
+    companyContext,
+    requirementsMd,
+    readmeMd,
+    currentFiles,
+    activeFile,
+    history,
+    userPrompt,
+  } = params;
 
   const fileSnippets = Object.entries(currentFiles)
     .map(([name, code]) => `=== File: ${name} ===\n${code}`)
@@ -113,7 +124,8 @@ export async function askDevCoPilot(params: {
 
   const systemPrompt = `You are an AI Development Partner & Technical Co-Pilot in a company product engineering round.
 Project: ${projectTitle}
-
+${companyContext ? `Round / Company Context: ${companyContext}\n` : ""}
+${readmeMd ? `Project Brief:\n${readmeMd}\n` : ""}
 Requirements:
 ${requirementsMd}
 
@@ -124,8 +136,8 @@ ${fileSnippets}
 
 ROLE & BEHAVIOR:
 - Assist the candidate in fulfilling all requirements, answering architectural tradeoffs, explaining patterns, and advising on test edge cases.
-- Provide clear, high-signal explanations. You may provide small explanatory snippets or architectural diagrams when asked, but encourage the candidate to complete the core logic.
-- Keep responses constructive, organized, and focused on requirements.`;
+- Provide clear, high-signal explanations. You may provide small explanatory snippets or architectural guidance when asked, while encouraging the candidate to write the core logic.
+- Keep responses constructive, organized, and focused on requirements and passing tests.js.`;
 
   try {
     return await callGemini(systemPrompt, userPrompt);
@@ -141,28 +153,41 @@ ROLE & BEHAVIOR:
         { role: "user" as const, content: userPrompt },
       ];
       return await callGroq(groqMsgs);
-    } catch (groqErr) {
-      return "Make sure your module fulfills the constructor contract, updates internal state correctly, and handles boundary inputs (e.g. empty inputs or high bursts). Check the test runner to verify behavior!";
+    } catch {
+      return "Review the TODO markers in the starter module and match every method signature & return shape in `requirements.js` / `tests.js`. Run **Run Tests** after each change to check boundary cases!";
     }
   }
 }
 
 export async function askDebugAgent(params: {
   projectTitle: string;
+  companyContext?: string;
+  readmeMd?: string;
   currentFiles: Record<string, string>;
   activeFile: string;
   failingOutput: string;
   history: DevAgentMessage[];
   userPrompt: string;
 }): Promise<string> {
-  const { projectTitle, currentFiles, activeFile, failingOutput, history, userPrompt } = params;
+  const {
+    projectTitle,
+    companyContext,
+    readmeMd,
+    currentFiles,
+    activeFile,
+    failingOutput,
+    history,
+    userPrompt,
+  } = params;
 
   const filesContext = Object.entries(currentFiles)
     .map(([name, code]) => `=== ${name} ===\n${code}`)
     .join("\n\n");
 
-  const systemPrompt = `You are a Senior Debugging Mentor in an interactive interview.
+  const systemPrompt = `You are a Senior Debugging Mentor in an interactive technical interview.
 Debugging Project: ${projectTitle}
+${companyContext ? `Round / Company Context: ${companyContext}\n` : ""}
+${readmeMd ? `Incident Brief:\n${readmeMd}\n` : ""}
 Active File: ${activeFile}
 
 Current Codebase:
@@ -173,7 +198,7 @@ ${failingOutput || "(No test run executed yet)"}
 
 ROLE:
 - Guide the candidate to discover and fix the root causes of the bugs.
-- Do NOT just spit out the exact line-by-line solution immediately. Instead, explain the symptom, point to where state invariants are violated, or ask Socratic questions about edge cases.
+- Do NOT immediately dump the entire fixed file. Instead, explain the symptom, point to where state invariants or edge cases are violated, and give targeted diagnostic steps.
 - Be precise, direct, and supportive.`;
 
   try {
@@ -190,8 +215,8 @@ ROLE:
         { role: "user" as const, content: userPrompt },
       ];
       return await callGroq(groqMsgs);
-    } catch (groqErr) {
-      return "Look closely at the failing test case output. Trace the values passing into the calculation or async cycle. Are there comparisons like > that should be >=, or missing null checks?";
+    } catch {
+      return "Inspect the failing test output in the console and trace the exact branch or state transition involved. Check boundary comparisons (`>` vs `>=`), null/undefined guards, defensive cloning, and cleanup blocks (`finally`).";
     }
   }
 }
@@ -204,19 +229,20 @@ export interface ProjectEvaluationResult {
 
 export async function evaluateProjectWorkspace(params: {
   projectTitle: string;
+  companyContext?: string;
   requirementsMd: string;
   criteria: string[];
   files: Record<string, string>;
   testPassRate: number;
 }): Promise<ProjectEvaluationResult> {
-  const { projectTitle, requirementsMd, criteria, files, testPassRate } = params;
+  const { projectTitle, companyContext, requirementsMd, criteria, files, testPassRate } = params;
 
   const filesText = Object.entries(files)
     .map(([name, content]) => `--- File: ${name} ---\n${content}`)
     .join("\n\n");
 
   const prompt = `Evaluate the candidate's completed project files for: "${projectTitle}".
-
+${companyContext ? `Round Context: ${companyContext}\n` : ""}
 Requirements:
 ${requirementsMd}
 
@@ -228,8 +254,11 @@ Automated Test Pass Rate: ${testPassRate}%
 Final Files Submitted:
 ${filesText}
 
-Provide an evaluation in standard Markdown:
-## What You Built
+Provide an evaluation in standard Markdown matching these exact section headers:
+### ${projectTitle}
+**Score: ${testPassRate}%**
+
+## What You Did
 - [Summary of implemented architecture, patterns used, and functional completeness]
 
 ## What Is Expected
@@ -240,19 +269,85 @@ Conclude with a final score from 0 to 100 based on functional correctness, code 
   try {
     const raw = await callGemini("You are a Principal Engineering Interview Evaluator.", prompt);
     const scoreMatch = raw.match(/(\d{1,3})\s*\/\s*100|Score:\s*(\d{1,3})/i);
-    const estimatedScore = scoreMatch ? parseInt(scoreMatch[1] || scoreMatch[2]) : Math.max(testPassRate, 75);
-    const overallScore = Math.min(100, Math.max(0, estimatedScore));
+    const estimatedScore = scoreMatch ? parseInt(scoreMatch[1] || scoreMatch[2]) : testPassRate;
+    const overallScore = Math.min(100, Math.max(0, Math.round(testPassRate * 0.7 + estimatedScore * 0.3)));
 
     return {
       overallScore,
       grade: overallScore >= 90 ? "Strong Hire" : overallScore >= 75 ? "Hire" : "Needs Work",
       feedbackMarkdown: raw,
     };
-  } catch (err) {
+  } catch {
     return {
       overallScore: testPassRate,
       grade: testPassRate >= 80 ? "Pass" : "Incomplete",
-      feedbackMarkdown: `## What You Built\n- Implemented project modules tested with a ${testPassRate}% automated test pass rate.\n\n## What Is Expected\n- Meet all requirements defined in requirements.md and handle high-throughput edge cases.`,
+      feedbackMarkdown: `### ${projectTitle}
+**Score: ${testPassRate}%**
+
+## What You Did
+- Implemented project modules tested with a ${testPassRate}% automated test pass rate.
+
+## What Is Expected
+- Fulfill all functional contracts in requirements.md, cover boundary inputs, and achieve 100% pass rate in tests.js.`,
+    };
+  }
+}
+
+export async function evaluateDebugWorkspace(params: {
+  projectTitle: string;
+  companyContext?: string;
+  bugTitles: string[];
+  files: Record<string, string>;
+  passed: number;
+  total: number;
+  score: number;
+}): Promise<ProjectEvaluationResult> {
+  const { projectTitle, companyContext, bugTitles, files, passed, total, score } = params;
+
+  const filesText = Object.entries(files)
+    .map(([name, content]) => `--- File: ${name} ---\n${content}`)
+    .join("\n\n");
+
+  const prompt = `Evaluate the candidate's debugging fixes for: "${projectTitle}".
+${companyContext ? `Round Context: ${companyContext}\n` : ""}
+Targeted Bugs:
+- ${bugTitles.join("\n- ")}
+
+Automated Test Verification: ${passed}/${total} passing (${score}%).
+
+Submitted Code:
+${filesText}
+
+Respond in Markdown using these exact headings:
+### Debugging Round: ${projectTitle}
+**Score: ${score}% (${passed}/${total} bugs resolved)**
+
+## What You Did
+- [Summarize which bugs were fixed cleanly and any regressions or remaining issues]
+
+## What Is Expected
+- [Best practices for defensive guards, boundary checks, immutability, or concurrency cleanup]`;
+
+  try {
+    const raw = await callGemini("You are a Senior Staff Engineer reviewing a debugging interview.", prompt);
+    return {
+      overallScore: score,
+      grade: score === 100 ? "Strong Hire" : score >= 75 ? "Hire" : "Needs Work",
+      feedbackMarkdown: raw,
+    };
+  } catch {
+    return {
+      overallScore: score,
+      grade: score === 100 ? "Strong Hire" : score >= 75 ? "Hire" : "Needs Work",
+      feedbackMarkdown: `### Debugging Round: ${projectTitle}
+**Score: ${score}% (${passed}/${total} bugs resolved)**
+
+## What You Did
+- Identified and resolved ${passed} out of ${total} targeted defects in the codebase.
+- Verified behavior against the automated regression test suite.
+
+## What Is Expected
+- Cover boundary comparisons, null/undefined guards, defensive copying, and deterministic resource cleanup to reach 100% pass rate.`,
     };
   }
 }
